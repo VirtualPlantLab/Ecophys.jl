@@ -46,9 +46,12 @@ Calculate the energy balance of a leaf.
 # Details
 
 Inputs maybe be either `Real` or `Quantity` types (i.e., with physical units).
-If `Quantity` types are used, the output will be a `Quantity` type.
+If `Quantity` types are used, the output will be a `Quantity` type and the
+temperatures may be given in any temperature unit (e.g., °C).
 """
 function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2)
+    # Temperatures with units may be given in any unit (e.g., °C)
+    Tleaf, Tair = to_kelvin(Tleaf), to_kelvin(Tair)
     mode = typeof(PAR)
     Tavg = (Tleaf + Tair) / 2
     # Boundary layer conductance
@@ -71,7 +74,7 @@ function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2)
     H = (Tleaf - Tair) * ρ * Cp * gbh * Mv
     # Latent heat
     vap_heat = MolarHeatVapour(Tavg)
-    gsw = gsc * 1.56
+    gsw = gsc * 1.6
     vpd = VPD(Tavg, RH)
     Tr = 1 / (1 / gsw + 1 / gbw) * vpd / P
     LE = vap_heat * Tr
@@ -95,14 +98,15 @@ end
                          NIR = 250.0W/m^2, ws = 1.0m/s, RH = 0.75,
                          Tair = 298.0K, Ca = 400.0μmol/mol, P = 101.0kPa,
                          O2 = 210.0mmol/mol, order = A42(), xatol = 0.01,
-                         maxfnevals = 100, net = true)
+                         maxfnevals = 100, net = true, verbose = false)
     solve_energy_balance(Ags::Union{C3, C4}; gb = simplegb(),
                          opt = SimpleOptical(), PAR = 1000.0, NIR = 250.0,
                          ws = 1.0, RH = 0.75, Tair = 298.0, Ca = 400.0,
                          P = 101.0e3, O2 = 210.0e3, order = A42(), xatol = 0.01,
-                         maxfnevals = 100, net = true)
+                         maxfnevals = 100, net = true, verbose = false)
 
-Solve the leaf energy balance coupled to photosynthesis and transpiration.
+Solve the leaf energy balance coupled to photosynthesis and transpiration. Leaf
+temperature is searched within ±20 K of air temperature.
 
 # Arguments
 
@@ -122,39 +126,45 @@ Solve the leaf energy balance coupled to photosynthesis and transpiration.
 - `xatol`: Absolute tolerance of the root solving algorithm (see Roots.jl package for more information),
 - `maxfnevals`: Maximum number of function evaluations of the root solving algorithm (see Roots.jl package for more information).
 - `net`: Whether to return net or gross CO2 assimilation.
+- `verbose`: Whether to print the trace of the root solving algorithm (see Roots.jl package for more information).
 
 # Details
 
 Inputs maybe be either `Real` or `Quantity` types from Unitful.jl (i.e., with
 physical units). If `Quantity` types are used, the output will be a `Quantity`
-type.
+type and the air temperature may be given in any temperature unit (e.g., °C),
+but the leaf temperature is always returned in K.
 
 # Returns
 
-A named tuple with net CO2 assimilation (`An`, μmol/m^2/s), gross CO2
-assimilation (`Ag`, μmol/m^2/s), transpiration (`Tr`, mol/m^2/s) and leaf
-temperature (`Tleaf`, K).
+A named tuple with leaf temperature (`Tleaf`, K), CO2 assimilation (`A`,
+μmol/m^2/s; net or gross depending on the argument `net`) and transpiration
+(`Tr`, mol/m^2/s).
 """
 function solve_energy_balance(Ags::Union{C3Q, C4Q}; gb = simplegbQ(),
     opt = SimpleOptical(), PAR = 1000.0μmol / m^2 / s,
     NIR = 250.0W / m^2, ws = 1.0m / s, RH = 0.75,
     Tair = 298.0K, Ca = 400.0μmol / mol, P = 101.0kPa,
     O2 = 210.0mmol / mol, order = A42(), xatol = 0.01,
-    maxfnevals = 100, net = true)
-    solve_energy_balance(Ags, gb, opt, PAR, NIR, ws, RH, Tair, Ca, P, O2,
-        order, xatol, maxfnevals, net)
+    maxfnevals = 100, net = true, verbose = false)
+    solve_energy_balance(Ags, gb, opt, PAR, NIR, ws, RH, to_kelvin(Tair), Ca, P, O2,
+        order, xatol, maxfnevals, net, verbose)
 end
 function solve_energy_balance(Ags::Union{C3, C4}; gb = simplegb(),
     opt = SimpleOptical(), PAR = 1000.0, NIR = 250.0,
     ws = 1.0, RH = 0.75, Tair = 298.0, Ca = 400.0,
     P = 101.0e3, O2 = 210.0e3, order = A42(), xatol = 0.01,
-    maxfnevals = 100, net = true)
+    maxfnevals = 100, net = true, verbose = false)
     solve_energy_balance(Ags, gb, opt, PAR, NIR, ws, RH, Tair, Ca, P, O2,
-        order, xatol, maxfnevals, net)
+        order, xatol, maxfnevals, net, verbose)
 end
 
+# Range of leaf temperatures (relative to air temperature) where the solution
+# of the energy balance is searched for (K)
+const ΔTleaf = 20
+
 function solve_energy_balance(pAgs, pgb, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2,
-    order = A42(), xatol = 0.01, maxfnevals = 100, net = true)
+    order = A42(), xatol = 0.01, maxfnevals = 100, net = true, verbose = false)
     # Find the temperature
     Tleaf = find_zero(x -> energybalance(x,
             pgb,
@@ -168,7 +178,8 @@ function solve_energy_balance(pAgs, pgb, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2,
             Ca,
             P,
             O2),
-        (Tair - 10, Tair + 10), order, xatol = xatol, maxfnevals = maxfnevals, verbose = true)
+        (Tair - ΔTleaf, Tair + ΔTleaf), order, xatol = xatol, maxfnevals = maxfnevals,
+        verbose = verbose)
     # Boundary layer conductances
     gbh, gbw, gbc = gb(pgb, ws, Tleaf, Tair, P)
     # A and gsc
@@ -193,7 +204,8 @@ end
 function solve_energy_balance(pAgs, pgb, pEb, PAR::Quantity, NIR::Quantity,
     ws::Quantity, RH, Tair::Quantity, Ca::Quantity,
     P::Quantity, O2::Quantity, order = A42(),
-    xatol = 0.01, maxfnevals = 100, net = true)
+    xatol = 0.01, maxfnevals = 100, net = true, verbose = false)
+    Tair = to_kelvin(Tair)
     Tau = Tair / 1.0K
     Tleaf = find_zero(x -> energybalance(x * K,
             pgb,
@@ -207,7 +219,8 @@ function solve_energy_balance(pAgs, pgb, pEb, PAR::Quantity, NIR::Quantity,
             Ca,
             P,
             O2),
-        (Tau - 10, Tau + 10), order, xatol = xatol, maxfnevals = maxfnevals)
+        (Tau - ΔTleaf, Tau + ΔTleaf), order, xatol = xatol, maxfnevals = maxfnevals,
+        verbose = verbose)
     Tleaf *= 1K
     # Boundary layer conductances
     gbh, gbw, gbc = gb(pgb, ws, Tleaf, Tair, P)
@@ -245,10 +258,24 @@ environmental variables.
 - `Tair`: Air temperature (K)
 - `P`: Air pressure (Pa)
 - `RH`: Relative humidity
+
+# Details
+
+Inputs may be either `Real` or `Quantity` types from Unitful.jl (i.e., with
+physical units). If `Quantity` types are used, temperatures may be given in any
+temperature unit (e.g., °C) and the result is always returned in mol/m^2/s,
+independently of the units used for the inputs.
 """
 function transpiration(; gsw = 0.1, gbw = 1.0, Tleaf = 300.0, Tair = 298.0, P = 101e3,
     RH = 0.75)
-    Tavg = (Tleaf + Tair) / 2
+    Tavg = (to_kelvin(Tleaf) + to_kelvin(Tair)) / 2
     vpd = VPD(Tavg, RH)
-    1 / (1 / gsw + 1 / gbw) * vpd / P
+    Tr = 1 / (1 / gsw + 1 / gbw) * vpd / P
+    return flux_in_mol(Tr)
 end
+
+# With units, express a flux of water in mol/m^2/s. Otherwise the units would
+# depend on the inputs (e.g., vpd in Pa and P in kPa give mol Pa m^-2 kPa^-1 s^-1).
+# Without units, the number is returned unchanged.
+flux_in_mol(Tr::Quantity) = uconvert(mol / m^2 / s, Tr)
+flux_in_mol(Tr) = Tr

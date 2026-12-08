@@ -27,6 +27,8 @@ Compute boundary layer conductance for heat, water vapor and CO2.
 - `gbc`: Boundary layer conductance for CO2 (mol/m²/s)
 """
 function gb(p::gbType, ws, Tleaf, Tair, P)
+    # Temperatures with units may be given in any unit (e.g., °C)
+    Tleaf, Tair = to_kelvin(Tleaf), to_kelvin(Tair)
     # Compute constants with the proper units
     mode = typeof(ws)
     Tavg = (Tleaf + Tair) / 2
@@ -136,7 +138,7 @@ aspect ratio (see documentation for details).
 """
 Base.@kwdef struct gbAngle{T <: Real} <: gbAngleType
     d::T = 0.01   # Characteristic length (m)
-    ang::T = 0.0  # Leaf inclination angle (rad)
+    ang::T = 0.0  # Leaf inclination angle (°)
     ar::T = 1.0  # Leaf aspect ratio (length/width)
     # Enhancement of front boundary layer conductance due to leaf inclination angle
     fangm::T = 1.381 # Maximum enhancement factor

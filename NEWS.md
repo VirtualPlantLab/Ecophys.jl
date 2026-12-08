@@ -2,6 +2,39 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
+# Ecophys 0.1.3 (2026-12-08)
+
+Bug fixes in the photosynthesis models and the energy balance (no breaking changes to the API).
+CO2 assimilation of `C3` and `C4` changes at leaf temperatures other than 25 °C, stomatal
+conductance changes under all conditions and leaf temperature from the energy balance
+changes slightly.
+
+- Fix default activation energy of Vcmax in `C4` and `C4Q` (`E_Vcmax` was 65.33 J/mol instead of 65.33e3 J/mol, #20).
+
+- Fix default deactivation energy of TPU in `C3` (`D_TPU` was 20.18e3 J/mol instead of 201.8e3 J/mol as in `C3Q`).
+
+- The unitful models (`C3Q` and `C4Q`) now accept the leaf temperature in any temperature unit (e.g., °C) and always return CO2 assimilation in μmol/m^2/s and stomatal conductance in mol/m^2/s, independently of the units used for inputs and parameters.
+
+- `energybalance`, `solve_energy_balance`, `transpiration` and `gb` now accept temperatures with units in any temperature unit (e.g., °C). Leaf temperature returned by `solve_energy_balance` is always in K.
+
+- `solve_energy_balance` searches leaf temperature within ±20 K of air temperature (was ±10 K, which failed under high irradiance) and gains a `verbose` keyword argument (default `false`). Previously the version without units always printed the trace of the root solver.
+
+- Use a ratio of 1.6 between stomatal conductance to water vapour and CO2 everywhere (`energybalance` used 1.56, so the energy balance will change slightly).
+
+- Fix `C4` and `C4Q` returning a wrong CO2 assimilation, or failing with a `DomainError`, under some conditions (mainly high VPD, low boundary layer conductance or high temperature).
+
+- Fix the stomatal conductance returned by `C3`, `C3Q`, `C4` and `C4Q`, which ignored the boundary layer conductance. CO2 assimilation does not change, but stomatal conductance, transpiration and the energy balance do.
+
+- With units, `transpiration` and `solve_energy_balance` now always return transpiration in mol/m^2/s (the units used to depend on the inputs, e.g., mol Pa m^-2 kPa^-1 s^-1).
+
+- Fix units and descriptions in the docstrings of `C3`, `C3Q`, `C4`, `C4Q` and `solve_energy_balance`.
+
+- Update the README (the leaf angle of `gbAngle` is in degrees, add the Growth module and the use of temperatures in °C).
+
+- Add tests that compare the plain and unitful versions of the C3 and C4 models across a wide range of conditions (including leaf temperatures other than 25 °C), check that default parameters agree between both versions and have plausible magnitudes, and check that results do not depend on the units used for inputs and parameters.
+
+- Add tests that check the C3 and C4 models against an independent numerical solution, for default and random parameters across a wide range of conditions.
+
 # Ecophys 0.1.2 (2026-06-17)
 
 Bug fixes and improve test suite (output will change gs when using both C3 adn C4 models, no changes to API).
