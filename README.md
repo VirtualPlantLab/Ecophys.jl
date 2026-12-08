@@ -145,6 +145,17 @@ with units):
 
 ```julia
 organ = Organ(tt = 40.0, wmax = 0.1) # Thermal time (°C d) and maximum weight (g)
-GR = compute_potential_GR(organ)     # Potential growth rate (g/d)
+GR = compute_potential_GR(organ)     # Potential growth rate (g/(°C d))
 costs = compute_ASRQ(organ.f)        # Growth costs from the composition of the organ
+```
+
+The growth rate is per unit of thermal time, so multiply it by the daily
+increase in thermal time to obtain a daily growth rate. With units, thermal time
+is expressed in K d (equivalent to °C d, as Unitful.jl does not allow
+multiplying °C by a time):
+
+```julia
+using Unitful
+organQ = OrganQ(tt = 40.0u"K*d", wmax = 0.1u"g")
+GRQ = compute_potential_GR(organQ)   # Potential growth rate (g/(K d))
 ```

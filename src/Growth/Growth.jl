@@ -1,6 +1,6 @@
 module Growth
 
-import Unitful: Quantity, dimension, °C, g, ustrip, @u_str
+import Unitful: Quantity, dimension, g, ustrip, @u_str
 import StaticArrays: @SVector
 
 export compute_ASRQ, compute_potential_GR, Organ, OrganQ

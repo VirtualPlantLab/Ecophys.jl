@@ -6,77 +6,125 @@
 
 abstract type OrganType end
 
+# Units of thermal time in OrganQ (°C d, which is the same as K d for differences in temperature)
+const ThermalTime = u"K*d"
+
 """
-    Organ(f = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06],
-          te = 100.0, tm = 50.0, tb = 10.0, wmax = 0.1)
+    Organ(; f = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06], te = 100.0, tm = 50.0,
+          tb = 10.0, wmax = 0.1, tt = 20.0)
 
 Data structure to store all parameters for the growth model of a plant organ.
+See [`compute_potential_GR`](@ref) for the model that uses these parameters.
 
 # Arguments
 - `f`: fraction of dry matter allocated to different carbon pools of newly formed material, [carbohydrates, proteins, lipids, lignin, organic acids, minerals]
-- `te`: time at which growth rate extinguishes, [DD]
-- `tm`: time at which growth rate is maximum, [DD]
-- `tb`: base temperature, [°C]
-- `wmax`: maximum weight, [g]
+- `te`: thermal time at which growth ends, [°C d]
+- `tm`: thermal time at which growth rate is maximum, [°C d]
+- `tb`: thermal time at which growth begins, [°C d]
+- `wmax`: maximum (final) weight of the organ, [g]
+- `tt`: current thermal time, [°C d]
+
+The parameters must satisfy `tb ≤ tm < te`.
 """
 Base.@kwdef mutable struct Organ <: OrganType
     f::Vector{Float64} = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06] # Fractions of dry matter allocated to different carbon pools of newly formed material
-    te::Float64 = 100.0 # Time at which growth rate extinguishes, [DD]
-    tm::Float64 = 50.0 # Time at which growth rate is maximum, [DD]
-    tb::Float64 = 10.0 # Moment at which growth starts, [DD]
+    te::Float64 = 100.0 # Thermal time at which growth ends, [°C d]
+    tm::Float64 = 50.0 # Thermal time at which growth rate is maximum, [°C d]
+    tb::Float64 = 10.0 # Thermal time at which growth begins, [°C d]
     wmax::Float64 = 0.1 # Maximum organ weight, [g]
-    tt::Float64 = 20.0 # Thermal time, [DD]
+    tt::Float64 = 20.0 # Current thermal time, [°C d]
 end
 
+"""
+    OrganQ(; f = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06], te = 100.0u"K*d",
+           tm = 50.0u"K*d", tb = 10.0u"K*d", wmax = 0.1u"g", tt = 20.0u"K*d")
+
+Data structure to store all parameters for the growth model of a plant organ
+using `Quantity` objects from Unitful.jl. Same as [`Organ`](@ref) but thermal
+times must have dimensions of temperature × time and `wmax` of mass. Thermal time
+is expressed in K d by default, which is equivalent to °C d (Unitful.jl does not
+allow multiplying °C by a time). Any other units of the right dimensions may be
+used (e.g., `2400.0u"K*hr"` or `100.0u"mg"`).
+
+# Arguments
+- `f`: fraction of dry matter allocated to different carbon pools of newly formed material, [carbohydrates, proteins, lipids, lignin, organic acids, minerals]
+- `te`: thermal time at which growth ends
+- `tm`: thermal time at which growth rate is maximum
+- `tb`: thermal time at which growth begins
+- `wmax`: maximum (final) weight of the organ
+- `tt`: current thermal time
+
+The parameters must satisfy `tb ≤ tm < te`.
+"""
 Base.@kwdef mutable struct OrganQ{T <: Real} <: OrganType
     f::Vector{T} = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06] # Fractions of dry matter allocated to different carbon pools of newly formed material
-    te::Quantity{T, dimension(°C)} = 100.0°C # Time at which growth rate extinguishes, [DD, °C]
-    tm::Quantity{T, dimension(°C)} = 50.0°C # Time at which growth rate is maximum, [DD, °C]
-    tb::Quantity{T, dimension(°C)} = 10.0°C # Moment at which growth starts, [DD, °C]
-    wmax::Quantity{T, dimension(g)} = 0.1g # Maximum organ weight, [g]
-    tt::Quantity{T, dimension(°C)} = 20.0°C # Thermal time, [DD, °C]
+    te::Quantity{T, dimension(ThermalTime)} = 100.0ThermalTime # Thermal time at which growth ends
+    tm::Quantity{T, dimension(ThermalTime)} = 50.0ThermalTime # Thermal time at which growth rate is maximum
+    tb::Quantity{T, dimension(ThermalTime)} = 10.0ThermalTime # Thermal time at which growth begins
+    wmax::Quantity{T, dimension(g)} = 0.1g # Maximum organ weight
+    tt::Quantity{T, dimension(ThermalTime)} = 20.0ThermalTime # Current thermal time
 end
 
 """
-    compute_potential_GR(par::OrganType)
+    compute_potential_GR(t = 20.0, te = 100.0, tm = 50.0, tb = 10.0, wmax = 0.1)
+    compute_potential_GR(par::Organ)
+    compute_potential_GR(par::OrganQ)
 
-Compute potential growth rate according to thermal time using a Sigmoid model (Yin et al 2003)
-The potential growth rate is computed as a function of thermal time (tt, DD), and the parameters of the growth model:
-    - time at which growth rate extinguishes (te, DD),
-    - time at which growth rate is maximum (tm, DD)
-    - base thermal time at which growth starts (tb, DD)
-    - maximum weight (wmax, g)
+Compute the potential growth rate of an organ as a function of thermal time
+using the beta growth function of Yin et al. (2003), i.e., their eqn (7) with
+δ = 1:
 
-Citations:
-Yin, Xinyou & Goudriaan, Jan & Lantinga, Egbert & Vos, Jan & Spiertz, Huub. (2003). A Flexible Sigmoid Function of Determinate Growth. Annals of botany. 91. 361-71. 10.1093/aob/mcg029.
+    c = cm * (te - t)/(te - tm) * ((t - tb)/(tm - tb))^((tm - tb)/(te - tm))
 
+for `tb ≤ t ≤ te` and `c = 0` otherwise. The maximum growth rate `cm`, reached
+at `tm`, is calculated such that the integral of the growth rate between `tb`
+and `te` equals `wmax` (eqn 9 of Yin et al. (2003), shifted to start at `tb`):
+
+    cm = wmax * (2te - tm - tb)/((te - tb)(te - tm)) * ((tm - tb)/(te - tb))^((tm - tb)/(te - tm))
+
+The arguments (or the fields of `par`) are:
+- `t` (`tt` in `par`): current thermal time, [°C d]
+- `te`: thermal time at which growth ends, [°C d]
+- `tm`: thermal time at which growth rate is maximum, [°C d]
+- `tb`: thermal time at which growth begins, [°C d]
+- `wmax`: maximum (final) weight of the organ, [g]
+
+The parameters must satisfy `tb ≤ tm < te`, otherwise an `ArgumentError` is
+thrown.
+
+# Returns
+The potential growth rate per unit of thermal time, in g/(°C d) for the version
+without units (or the units of `wmax` divided by the units of thermal time) and
+in g/(K d) for `OrganQ` (equivalent to g/(°C d)).
+
+# Examples
+```julia
+compute_potential_GR()
+compute_potential_GR(Organ())
+compute_potential_GR(OrganQ())
+```
+
+# References
+Yin, X., Goudriaan, J., Lantinga, E. A., Vos, J., & Spiertz, H. J. (2003). A
+flexible sigmoid function of determinate growth. Annals of Botany, 91(3), 361-371.
+https://doi.org/10.1093/aob/mcg029
 """
-
 function compute_potential_GR(t = 20.0, te = 100.0, tm = 50.0, tb = 10.0, wmax = 0.1)
-    #Compute maximum growth rate
-    cm = wmax * ((2 * te - tm) / (te * (te - tm))) * (tm / te) ^ (tm / (tm - te))
-    #Compute growth rate
-    exp = (tm - tb) / (te - tm)
-    c = (t > te || t < tb) ? 0.0 : cm * ((te - t) / (te - tm)) * (((t - tb) / (tm - tb)) ^ exp)
+    tb <= tm < te || throw(ArgumentError("The parameters of the growth model must satisfy tb ≤ tm < te (got tb = $tb, tm = $tm, te = $te)"))
+    # Maximum growth rate (reached at tm)
+    q = (tm - tb) / (te - tm)
+    cm = wmax * (2 * te - tm - tb) / ((te - tb) * (te - tm)) * ((tm - tb) / (te - tb))^q
+    # Growth rate
+    (t > te || t < tb) ? zero(cm) : cm * ((te - t) / (te - tm)) * ((t - tb) / (tm - tb))^q
 end
 
 function compute_potential_GR(par::Organ)
-    #Extract parameters from organ
-    t, te, tm, tb, wmax = par.tt, par.te, par.tm, par.tb, par.wmax
-    return compute_potential_GR(t, te, tm, tb, wmax)
+    compute_potential_GR(par.tt, par.te, par.tm, par.tb, par.wmax)
 end
 
 function compute_potential_GR(par::OrganQ)
-    #Extract parameters from organ and unstrip from units
-    t, te, tm, tb, wmax = ustrip(par.tt), ustrip(par.te), ustrip(par.tm), ustrip(par.tb), ustrip(par.wmax)
-    return compute_potential_GR(t, te, tm, tb, wmax)*u"g/d"
+    # Convert to canonical units before removing them
+    t, te, tm, tb = (ustrip(ThermalTime, x) for x in (par.tt, par.te, par.tm, par.tb))
+    wmax = ustrip(g, par.wmax)
+    compute_potential_GR(t, te, tm, tb, wmax) * g / ThermalTime
 end
-
-"""
-    Example of using compute_potential_GR using different data types as input:
-
-        compute_potential_GR()
-        compute_potential_GR(Organ())
-        compute_potential_GR(OrganQ())
-
-"""
