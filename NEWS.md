@@ -2,11 +2,27 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
-# Ecophys (unreleased)
+# Ecophys 0.1.4 (unreleased)
 
-Bug fixes in the boundary layer conductance (no breaking changes to the API). Boundary
-layer conductance changes substantially and so do leaf temperature, transpiration and CO2
-assimilation from the energy balance.
+Bug fixes in the boundary layer conductance and the potential growth rate of organs.
+Boundary layer conductance changes substantially and so do leaf temperature, transpiration
+and CO2 assimilation from the energy balance. The potential growth rate from
+`compute_potential_GR` is reduced by a factor of about 3.7 with the default parameters.
+
+The units of thermal time in `OrganQ` change from °C to K d (see below). Strictly
+speaking this changes the API of `OrganQ`, since Unitful.jl treats units as part of the
+type, but it is a correction of wrong units rather than a change in the model, so we
+release it as a patch version (0.1.4) rather than as a breaking release.
+
+- Fix the units of thermal time in `OrganQ`: thermal times (`te`, `tm`, `tb`, `tt`) now have units of temperature × time (default `u"K*d"`, equivalent to °C d) instead of °C. Code such as `OrganQ(tt = 20.0u"°C")` must be changed to `OrganQ(tt = 20.0u"K*d")`. `compute_potential_GR(::OrganQ)` now returns the growth rate per unit of thermal time in g/(K d) (previously labelled as g/d, although the rate was per degree-day) and converts the parameters to K d and g before calculations, so any units of the right dimensions can be used (previously units were stripped without conversion).
+
+- Fix the maximum growth rate in `compute_potential_GR` (beta growth function of Yin et al., 2003). The exponent had the wrong sign (`tm/(tm - te)` instead of `tm/(te - tm)`, eqn 9 of Yin et al., 2003) and the time at which growth begins (`tb`) was ignored. As a result, the integral of the growth rate over the growth period was 3.7-4.9 times larger than `wmax` (for the default parameters, the growth rate at `tt = 20` was 0.0031 instead of 0.00086 g/(°C d)). The growth rate now integrates to `wmax` between `tb` and `te`, with its maximum at `tm`.
+
+- `compute_potential_GR` throws an `ArgumentError` if the parameters do not satisfy `tb ≤ tm < te`.
+
+- Fix the documentation of `Organ` (`tb` is the thermal time at which growth begins, not a base temperature, and `tt` was missing), add documentation for `OrganQ` and fix the units of the carbon fraction in `compute_ASRQ` (g C/g, not %).
+
+- The tests of the Growth module are now run by the test suite (they existed but were not included in `runtests.jl`, #11), and were extended to cover all of the module: the maximum growth rate is checked against Table 2 of Yin et al. (2003), the growth rate against closed-form solutions and the derivative of the beta growth function, and `compute_ASRQ` against the coefficients of each carbon pool.
 
 - Fix boundary layer conductance (`gb`, #19): the weights of laminar and turbulent forced convection were swapped (the turbulent formula was used at low Reynolds numbers and the laminar one at high Reynolds numbers), and the conductance to CO2 was calculated as `gbw * 1.37` instead of `gbw / 1.37`. For typical leaves (e.g., 1 cm and 1 m/s), conductances for heat and water vapour increase by a factor of about 2.7 and conductance for CO2 by a factor of about 1.4. As a result, leaves from `solve_energy_balance` are much closer to air temperature (e.g., for a 1 cm leaf at 1 m/s and 1000 μmol/m^2/s of PAR, from about 5.5-6 K to about 2.2-2.4 K above air temperature), and transpiration and CO2 assimilation change accordingly.
 

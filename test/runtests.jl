@@ -29,3 +29,8 @@ import Aqua
     include("Photosynthesis/test_gb.jl")
     include("Photosynthesis/test_energybalance.jl")
 end
+
+@testset "Growth" begin
+    include("Growth/test_GrowthComponents.jl")
+    include("Growth/test_GrowthModels.jl")
+end
