@@ -2,15 +2,20 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
+# Ecophys (unreleased)
+
+Bug fixes in the boundary layer conductance (no breaking changes to the API). Boundary
+layer conductance changes substantially and so do leaf temperature, transpiration and CO2
+assimilation from the energy balance.
+
+- Fix boundary layer conductance (`gb`, #19): the weights of laminar and turbulent forced convection were swapped (the turbulent formula was used at low Reynolds numbers and the laminar one at high Reynolds numbers), and the conductance to CO2 was calculated as `gbw * 1.37` instead of `gbw / 1.37`. For typical leaves (e.g., 1 cm and 1 m/s), conductances for heat and water vapour increase by a factor of about 2.7 and conductance for CO2 by a factor of about 1.4. As a result, leaves from `solve_energy_balance` are much closer to air temperature (e.g., for a 1 cm leaf at 1 m/s and 1000 μmol/m^2/s of PAR, from about 5.5-6 K to about 2.2-2.4 K above air temperature), and transpiration and CO2 assimilation change accordingly.
+
 # Ecophys 0.1.3 (2026-12-08)
 
 Bug fixes in the photosynthesis models and the energy balance (no breaking changes to the API).
 CO2 assimilation of `C3` and `C4` changes at leaf temperatures other than 25 °C, stomatal
-conductance changes under all conditions and the boundary layer conductance (and hence
-the leaf temperature, transpiration and CO2 assimilation from the energy balance) changes
-substantially.
-
-- Fix boundary layer conductance (`gb`, #19): the weights of laminar and turbulent forced convection were swapped (the turbulent formula was used at low Reynolds numbers and the laminar one at high Reynolds numbers), and the conductance to CO2 was calculated as `gbw * 1.37` instead of `gbw / 1.37`. For typical leaves (e.g., 1 cm and 1 m/s), conductances for heat and water vapour increase by a factor of about 2.7 and conductance for CO2 by a factor of about 1.4. As a result, leaves from `solve_energy_balance` are much closer to air temperature (e.g., for a 1 cm leaf at 1 m/s and 1000 μmol/m^2/s of PAR, from about 5.5-6 K to about 2.2-2.4 K above air temperature), and transpiration and CO2 assimilation change accordingly.
+conductance changes under all conditions and leaf temperature from the energy balance
+changes slightly.
 
 - Fix default activation energy of Vcmax in `C4` and `C4Q` (`E_Vcmax` was 65.33 J/mol instead of 65.33e3 J/mol, #20).
 
