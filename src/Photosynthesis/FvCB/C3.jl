@@ -12,14 +12,14 @@ abstract type C3Type <: FvCB end
         simpleJ = false, k2ll = 0.35, theta = 0.7, Phi2 = 0.82, sigma2 = 0.5,
         beta = 0.85, fcyc = 0.1,
         fpseudo = 0.05, Jmax25 = 230.0, E_Jmax = 30.0e3, D_Jmax = 200.0e3,
-        S_Jmax = 650.0, TPU25 = 12.0, E_TPU = 53.1e3, D_TPU = 20.18e3,
+        S_Jmax = 650.0, TPU25 = 12.0, E_TPU = 53.1e3, D_TPU = 201.8e3,
         S_TPU = 650.0, Rd25 = 1.2, E_Rd = 46.39e3, gm25 = 0.4, E_gm = 49.6e3,
         D_gm = 437.4e3, S_gm = 1400.0, gso = 0.01, a1 = 0.85, b1 = 0.14e-3)
 
 Data structure to store all the parameters for the C3 photosynthesis model.
 
 # Arguments
-- `Sco25`: Sc/o parameter at 25 C
+- `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
 - `E_Kmc`: Activation energy of Kmc (J/mol)
@@ -38,18 +38,18 @@ Data structure to store all the parameters for the C3 photosynthesis model.
 - `Jmax25`: Maximum rate of electron transport (μmol/m2/s)
 - `E_Jmax`: Activation energy Jmax (J/mol)
 - `D_Jmax`: Deactivation energy of Jmax (J/mol)
-- `S_Jmax`: Entropy term for Jmax (K)
+- `S_Jmax`: Entropy term for Jmax (J/K/mol)
 - `TPU25`: Maximum rate of triose phosphate utilisation (μmol/m2/s)
 - `E_TPU`: Activation energy TPU (J/mol)
 - `D_TPU`: Deactivation energy of TPU (J/mol)
-- `S_TPU`: Entropy term for TPU (K)
+- `S_TPU`: Entropy term for TPU (J/K/mol)
 - `Rd25`: Respiration rate at 25 C (μmol/m2/s)
 - `E_Rd`: Activation energy of Rd (J/mol)
-- `gm25`: Maximum rate of CO2 assimilation at 25 C (μmol/m2/s)
+- `gm25`: Mesophyll conductance at 25 C (mol/m2/s)
 - `E_gm`: Activation energy of gm (J/mol)
 - `D_gm`: Deactivation energy of gm (J/mol)
-- `S_gm`: Entropy term for gm (K)
-- `gso`: Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s/Pa)
+- `S_gm`: Entropy term for gm (J/K/mol)
+- `gso`: Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s)
 - `a1`: Empirical parameter in gs formula
 - `b1`: Empirical parameter in gs formula (1/Pa)
 """
@@ -82,7 +82,7 @@ Base.@kwdef mutable struct C3{T <: Real} <: C3Type
     # Triose phosphate utilisation
     TPU25::T = 12.0 # Maximum rate of triose phosphate utilisation (μmol/m2/s)
     E_TPU::T = 53.1e3 # Activation energy TPU (J/mol)
-    D_TPU::T = 20.18e3 # Deactivation energy of TPU (J/mol)
+    D_TPU::T = 201.8e3 # Deactivation energy of TPU (J/mol)
     S_TPU::T = 650.0 # Entropy term for TPU (J/K/mol)
     # Respiration
     Rd25::T = 1.2 # Respiration rate at 25 C (μmol/m2/s)
@@ -103,15 +103,15 @@ end
          Kmo25 = 165.0e3μmol/mol, E_Kmo = 23.72e3J/mol, Vcmax25 = 120.0μmol/m^2/s, E_Vcmax = 65.33e3J/mol,
          simpleJ = false, k2ll = 0.35, theta = 0.7, Phi2 = 0.82, sigma2 = 0.5, beta = 0.85, fcyc = 0.1, fpseudo = 0.05,
          Jmax25 = 230.0μmol/m^2/s, E_Jmax = 30.0e3J/mol, D_Jmax = 200.0e3J/mol, S_Jmax = 650.0J/mol/K,
-         TPU25 = 12.0μmol/m^2/s, E_TPU = 53.1e3J/mol, D_TPU = 201.8e3J/mol, S_TPU = 650.0K,
+         TPU25 = 12.0μmol/m^2/s, E_TPU = 53.1e3J/mol, D_TPU = 201.8e3J/mol, S_TPU = 650.0J/mol/K,
          Rd25 = 1.2μmol/m^2/s, E_Rd = 46.39e3J/mol, gm25 = 0.4mol/m^2/s, E_gm = 49.6e3J/mol,
-         D_gm = 437.4e3J/mol, S_gm = 1400.0K, gso = 0.01mol/m^2/s, a1 = 0.85, b1 = 0.14e-3/Pa)
+         D_gm = 437.4e3J/mol, S_gm = 1400.0J/mol/K, gso = 0.01mol/m^2/s, a1 = 0.85, b1 = 0.14e-3/Pa)
 
 Data structure to store all the parameters for the C3 photosynthesis model using
 `Quantity` objects from Unitful.jl.
 
 # Arguments
-- `Sco25`: Sc/o parameter at 25 C
+- `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
 - `E_Kmc`: Activation energy of Kmc (J/mol)
@@ -170,12 +170,12 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
     Jmax25::Quantity{T, dimension(μmol / m^2 / s)} = 230.0μmol / m^2 / s # Maximum rate of electron transport (μmol/m2/s)
     E_Jmax::Quantity{T, dimension(J / mol)} = 30.0e3J / mol # Activation energy Jmax (J/mol)
     D_Jmax::Quantity{T, dimension(J / mol)} = 200.0e3J / mol # Deactivation energy of Jmax (J/mol)
-    S_Jmax::Quantity{T, dimension(J / K / mol)} = 650.0J / K / mol # Entropy term for Jmax (K)
+    S_Jmax::Quantity{T, dimension(J / K / mol)} = 650.0J / K / mol # Entropy term for Jmax (J/K/mol)
     # Triose phosphate utilisation
     TPU25::Quantity{T, dimension(μmol / m^2 / s)} = 12.0μmol / m^2 / s # Maximum rate of triose phosphate utilisation (μmol/m2/s)
     E_TPU::Quantity{T, dimension(J / mol)} = 53.1e3J / mol # Activation energy TPU (J/mol)
     D_TPU::Quantity{T, dimension(J / mol)} = 201.8e3J / mol # Deactivation energy of TPU (J/mol)
-    S_TPU::Quantity{T, dimension(J / K / mol)} = 650.0J / K / mol #  Entropy term for TPU (K)
+    S_TPU::Quantity{T, dimension(J / K / mol)} = 650.0J / K / mol # Entropy term for TPU (J/K/mol)
     # Respiration
     Rd25::Quantity{T, dimension(μmol / m^2 / s)} = 1.2μmol / m^2 / s # Respiration rate at 25 C (μmol/m2/s)
     E_Rd::Quantity{T, dimension(J / mol)} = 46.39e3J / mol # Activation energy of Rd (J/mol)
@@ -183,7 +183,7 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
     gm25::Quantity{T, dimension(mol / m^2 / s)} = 0.4mol / m^2 / s # Mesophyll conductance at 25 C (mol/m2/s)
     E_gm::Quantity{T, dimension(J / mol)} = 49.6e3J / mol # Activation energy of gm (J/mol)
     D_gm::Quantity{T, dimension(J / mol)} = 437.4e3J / mol # Deactivation energy of gm (J/mol)
-    S_gm::Quantity{T, dimension(J / K / mol)} = 1400.0J / K / mol # Entropy term for gm (K)
+    S_gm::Quantity{T, dimension(J / K / mol)} = 1400.0J / K / mol # Entropy term for gm (J/K/mol)
     # Stomatal conductance
     gso::Quantity{T, dimension(mol / m^2 / s)} = 0.01mol / m^2 / s # Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s)
     a1::T = 0.85 # Empirical parameter in gs formula
@@ -203,6 +203,11 @@ radiation (PAR, umol/m2/s), relative humidity (RH), leaf temperature (Tleaf,
 K), air CO2 partial pressure (Ca, μmol/mol), oxygen (O2, μmol/mol) and boundary layer
 conductance to CO2 (gb, mol/m2/s). Environmental inputs must be scalar. The argument
 `net` indicates whether the net or gross CO2 assimilation should be returned.
+
+For the unitful models (`C3Q` and `C4Q`), inputs and parameters may be given in
+any unit of the right dimension (e.g., `Tleaf` in °C, `O2` in mmol/mol or
+activation energies in kJ/mol). The outputs are always returned in μmol/m^2/s
+(CO2 assimilation) and mol/m^2/s (stomatal conductance).
 """
 function photosynthesis(p::C3;
     PAR = 1000.0,
@@ -216,11 +221,17 @@ function photosynthesis(p::C3;
 end
 function photosynthesis(p::C3Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
     Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net)
+    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net)
+    canonical_output(out)
 end
 
+# Express outputs of the unitful models in the documented units, independently of
+# the units used for the inputs and parameters
+canonical_output(out) = (A = uconvert(μmol / m^2 / s, out.A),
+    gs = uconvert(mol / m^2 / s, out.gs))
+
 function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
-    # Calculate VPD at leaf temperature (kPa)
+    # Calculate VPD at leaf temperature (Pa)
     vpd = VPD(Tleaf, RH)
     fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
 
@@ -229,7 +240,7 @@ function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Sco = arrhenius(p.Sco25, p.E_Sco, Tleaf)
     Vcmax = arrhenius(p.Vcmax25, p.E_Vcmax, Tleaf) # μmol/m2/s
     Kmc = arrhenius(p.Kmc25, p.E_Kmc, Tleaf) # μmol/mol
-    Kmo = arrhenius(p.Kmo25, p.E_Kmo, Tleaf) # mmol/mol
+    Kmo = arrhenius(p.Kmo25, p.E_Kmo, Tleaf) # μmol/mol
     Jmax = peaked(p.Jmax25, p.E_Jmax, p.D_Jmax, p.S_Jmax, Tleaf) # μmol/m2/s
     TPU = peaked(p.TPU25, p.E_TPU, p.D_TPU, p.S_TPU, Tleaf) # μmol/m2/s
     gm = peaked(p.gm25, p.E_gm, p.D_gm, p.S_gm, Tleaf) # mol/m2/s
@@ -258,9 +269,12 @@ function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     # Minimum of three potential rates
     An = min(Ac, min(Aj, Ap)) # μmol/m2/s
 
-    # Stomatal conductance
-    Ci = CalcCi(p.gso, An, Ca, Ci_star, Rd, fvpd)
-    gsc = p.gso + ((An + Rd)/(Ci - Ci_star))*fvpd
+    # Stomatal conductance. CO2 diffuses from the air (Ca) through the boundary layer
+    # to the leaf surface (Cs) and then through the stomata into the leaf (Ci). In the
+    # C3 model, gs depends on Ci, so we first calculate Cs and then Ci from Cs
+    Cs = Ca - An / gb
+    Ci = CalcCi(p.gso, An, Cs, Ci_star, Rd, fvpd)
+    gsc = p.gso + ((An + Rd) / (Ci - Ci_star)) * fvpd
 
     # Choose the right output
     A = net ? An : An + Rd
@@ -283,10 +297,11 @@ function solveAC3(gm, gb, gso, fvpd, x2, x1, gamma_star, Rd, Ca)
     A = -2 * sqrt(Q) * cos(psi / 3) - p / 3
 end
 
-# Calculation of internal CO2 concentration
-function CalcCi(gs0, An, Ca, Ci_star, Rd, fvpd)
-  a = gs0
-  b = An - gs0*Ca - gs0*Ci_star + (An + Rd)*fvpd
-  c = -An*Ci_star + gs0*Ca*Ci_star - (An + Rd)*Ca*fvpd
-  Ci = (-b + sqrt(b^2 - 4*a*c))/(2*a)
+# Calculation of internal CO2 concentration from the CO2 concentration at the leaf
+# surface (Cs) by solving Ci = Cs - An/gs with gs = gs0 + (An + Rd)/(Ci - Ci_star)*fvpd
+function CalcCi(gs0, An, Cs, Ci_star, Rd, fvpd)
+    a = gs0
+    b = An - gs0 * Cs - gs0 * Ci_star + (An + Rd) * fvpd
+    c = -An * Ci_star + gs0 * Cs * Ci_star - (An + Rd) * Cs * fvpd
+    Ci = (-b + sqrt(b^2 - 4 * a * c)) / (2 * a)
 end

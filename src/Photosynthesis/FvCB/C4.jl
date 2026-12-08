@@ -8,18 +8,18 @@ abstract type C4Type <: FvCB end
 
 """
     C4(Sco25 = 2590.0, E_Sco = -24.46e3, Kmc25 = 650.0, E_Kmc = 79.43e3, Kmo25 = 450e3,
-       E_Kmo = 36380.0, Vcmax25 = 120.0, E_Vcmax = 65.33, theta = 0.7, Phi2 = 0.83, sigma2 = 0.5,
+       E_Kmo = 36380.0, Vcmax25 = 120.0, E_Vcmax = 65.33e3, theta = 0.7, Phi2 = 0.83, sigma2 = 0.5,
        beta = 0.85, fQ = 1.0, fpseudo = 0.1, h = 4.0, Jmax25 = 230.0, E_Jmax = 48e3, D_Jmax = 200e3,
        S_Jmax = 630.0, x = 0.4, alpha = 0.1, kp25 = 0.7, E_kp = 46.39e3, gbs = 0.003, Rd25 = 1.2,
        E_Rd = 46.39e3, gso = 0.01, a1 = 0.9, b1 = 0.15e-3)
 
-Data structure to store all the parameters for the C3 photosynthesis model.
+Data structure to store all the parameters for the C4 photosynthesis model.
 
 # Arguments
-- `Sco25`: Sc/o parameter at 25 C
+- `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
-- `E_Kmc3`: Activation energy of Kmc (J/mol)
+- `E_Kmc`: Activation energy of Kmc (J/mol)
 - `Kmo25`: Km for O2 at 25 C (umol/mol)
 - `E_Kmo`: Activation energy of Kmo (J/mol)
 - `Vcmax25`: Maximum rate of carboxylation at 25 C (μmol/m2/s)
@@ -55,7 +55,7 @@ Base.@kwdef mutable struct C4{T <: Real} <: C4Type
     Kmo25::T = 450e3 # Km for O2 at 25 C (umol/mol)
     E_Kmo::T = 36380.0 # Activation energy of Kmo (J/mol)
     Vcmax25::T = 120.0 # Maximum rate of carboxylation at 25 C (μmol/m2/s)
-    E_Vcmax::T = 65.33 # Activation energy of Vcmax (J/mol)
+    E_Vcmax::T = 65.33e3 # Activation energy of Vcmax (J/mol)
     # Electron transport
     theta::T = 0.7 # Curvature parameter
     Phi2::T = 0.83 # Low-light PSII quantum yield
@@ -86,7 +86,7 @@ end
 
 """
     C4(Sco25 = 2590.0, E_Sco = -24.46e3J/mol, Kmc25 = 650.0μmol/mol, E_Kmc = 79.43e3J/mol,
-       Kmo25 = 450e3μmol/mol, E_Kmo = 36380.0J/mol, Vcmax25 = 120.0μmol/m^2/s, E_Vcmax = 65.33J/mol,
+       Kmo25 = 450e3μmol/mol, E_Kmo = 36380.0J/mol, Vcmax25 = 120.0μmol/m^2/s, E_Vcmax = 65.33e3J/mol,
        theta = 0.7, Phi2 = 0.83, sigma2 = 0.5, beta = 0.85, fQ = 1.0, fpseudo = 0.1, h = 4.0,
        Jmax25 = 230.0μmol/m^2/s, E_Jmax = 48e3J/mol, D_Jmax = 200e3J/mol, S_Jmax = 630.0J/mol/K,
        x = 0.4, alpha = 0.1, kp25 = 0.7mol/m^2/s, E_kp = 46.39e3J/mol, gbs = 0.003mol/m^2/s,
@@ -96,10 +96,10 @@ Data structure to store all the parameters for the C4 photosynthesis model using
 `Quantity` objects from Unitful.jl.
 
 # Arguments
-- `Sco25`: Sc/o parameter at 25 C
+- `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
-- `E_Kmc3`: Activation energy of Kmc (J/mol)
+- `E_Kmc`: Activation energy of Kmc (J/mol)
 - `Kmo25`: Km for O2 at 25 C (umol/mol)
 - `E_Kmo`: Activation energy of Kmo (J/mol)
 - `Vcmax25`: Maximum rate of carboxylation at 25 C (μmol/m2/s)
@@ -135,7 +135,7 @@ Base.@kwdef mutable struct C4Q{T <: Real} <: C4Type
     Kmo25::Quantity{T, dimension(μmol / mol)} = 450e3μmol / mol # Km for O2 at 25 C (umol/mol)
     E_Kmo::Quantity{T, dimension(J / mol)} = 36380.0J / mol # Activation energy of Kmo (J/mol)
     Vcmax25::Quantity{T, dimension(μmol / m^2 / s)} = 120.0μmol / m^2 / s # Maximum rate of carboxylation at 25 C (μmol/m2/s)
-    E_Vcmax::Quantity{T, dimension(J / mol)} = 65.33J / mol # Activation energy of Vcmax (J/mol)
+    E_Vcmax::Quantity{T, dimension(J / mol)} = 65.33e3J / mol # Activation energy of Vcmax (J/mol)
     # Electron transport
     theta::T = 0.7 # Curvature parameter
     Phi2::T = 0.83 # Low-light PSII quantum yield
@@ -147,7 +147,7 @@ Base.@kwdef mutable struct C4Q{T <: Real} <: C4Type
     Jmax25::Quantity{T, dimension(μmol / m^2 / s)} = 230.0μmol / m^2 / s # Maximum rate of electron transport (μmol/m2/s)
     E_Jmax::Quantity{T, dimension(J / mol)} = 48e3J / mol # Activation energy Jmax (J/mol)
     D_Jmax::Quantity{T, dimension(J / mol)} = 200e3J / mol # Deactivation energy of Jmax (J/mol)
-    S_Jmax::Quantity{T, dimension(J / K / mol)} = 630.0J / K / mol # Optimum temperature of Jmax (J/mol/K)
+    S_Jmax::Quantity{T, dimension(J / K / mol)} = 630.0J / K / mol # Entropy coefficient of Jmax (J/mol/K)
     x::T = 0.4 # Fraction of electron transport partitioned to mesophyll cells
     alpha::T = 0.1 # Fraction of O2 evolution occuring in the bundle sheath
     # PEP carboxylation
@@ -161,7 +161,7 @@ Base.@kwdef mutable struct C4Q{T <: Real} <: C4Type
     # Stomatal conductance
     gso::Quantity{T, dimension(mol / m^2 / s)} = 0.01mol / m^2 / s # Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s)
     a1::T = 0.9 # Empirical parameter in gs formula
-    b1::Quantity{T, dimension(1 / kPa)} = 0.15e-3 / Pa # Empirical parameter in gs formula (1/Pa)
+    b1::Quantity{T, dimension(1 / Pa)} = 0.15e-3 / Pa # Empirical parameter in gs formula (1/Pa)
 end
 
 function photosynthesis(p::C4;
@@ -176,7 +176,8 @@ function photosynthesis(p::C4;
 end
 function photosynthesis(p::C4Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
     Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net)
+    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net)
+    canonical_output(out)
 end
 
 function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
@@ -184,7 +185,7 @@ function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     # Check whether we are using plain numbers of physical quantities
     mode = typeof(Ca)
 
-    # Calculate VPD at leaf temperature (kPa)
+    # Calculate VPD at leaf temperature (Pa)
     vpd = VPD(Tleaf, RH)
     fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
 
@@ -193,9 +194,9 @@ function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Sco = arrhenius(p.Sco25, p.E_Sco, Tleaf)
     Vcmax = arrhenius(p.Vcmax25, p.E_Vcmax, Tleaf) # μmol/m2/s
     Kmc = arrhenius(p.Kmc25, p.E_Kmc, Tleaf) # μmol/mol
-    Kmo = arrhenius(p.Kmo25, p.E_Kmo, Tleaf) # mmol/mol
+    Kmo = arrhenius(p.Kmo25, p.E_Kmo, Tleaf) # μmol/mol
     Jmax = peaked(p.Jmax25, p.E_Jmax, p.D_Jmax, p.S_Jmax, Tleaf) # μmol/m2/s
-    kp = arrhenius(p.kp25, p.E_kp, Tleaf) # μmol/m2/s
+    kp = arrhenius(p.kp25, p.E_kp, Tleaf) # mol/m2/s
 
     # Respiration in the mesophyll cells
     Rm = 0.5 * Rd # μmol/m2/s
@@ -306,16 +307,23 @@ function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Aj = min(Aj1, Aj2)
     An = min(Ac, Aj)
 
-    # Stomatal conductance (using Cs_star instead of Ci_star)
-    Ci = CalcCi(p.gso, An, Ca, Cs_star, Rd, fvpd)
-    gsc = p.gso + ((An + Rd)/(Ci - Cs_star))*fvpd
+    # Stomatal conductance. CO2 diffuses from the air (Ca) through the boundary layer
+    # to the leaf surface (Cs) and then through the stomata into the leaf. In the C4
+    # model, gs depends on Cs (the same equation used inside solveAC4)
+    Cs = Ca - An / gb
+    gsc = p.gso + ((An + Rd) / (Cs - Cs_star)) * fvpd
 
     # Choose the right output
     A = net ? An : An + Rd
     return (A = A, gs = gsc)
 end
 
-# Analytical solution of cubic equation due to coupling of A, gb, gs and gm
+# Analytical solution of the cubic equation that results from coupling the C4
+# biochemistry with CO2 diffusion through the boundary layer (gb) and stomata (gs),
+# where gs depends on the CO2 concentration at the leaf surface (Cs = Ca - A/gb):
+#   gs = gso + (A + Rd) / (Cs - Cs_star) * fvpd
+# The cubic is l*A^3 + c2*A^2 + c1*A + c0 = 0, which is equivalent to
+# (A + Rd) * (l*A^2 + j*A + i) = h*A^2 + g*A + f
 function solveAC4(fvpd, gso, gb, Ca, Cs_star, Y, Rd, alpha, x3, x2, x1, gbs, Rm, O2, a, b)
     d = gso * Ca - gso * Cs_star + fvpd * Rd
     m = fvpd - gso / gb
@@ -327,11 +335,116 @@ function solveAC4(fvpd, gso, gb, Ca, Cs_star, Y, Rd, alpha, x3, x2, x1, gbs, Rm,
     j = (b - Rm + gbs * x3 + x2 * gbs * O2) * m + ((alpha * x2) / 0.047 - 1) * d +
         a * gbs * (Ca * m - d / gb - Ca + Cs_star)
     l = ((alpha * x2) / 0.047 - 1) * m - (a * gbs * (m - 1)) / gb
-    p = (j - h + l * Rd) / l
-    q = (i + j * Rd - g) / l
-    r = -(f - i * Rd) / l
+    # Coefficients of the cubic l*A^3 + c2*A^2 + c1*A + c0 = 0, obtained by expanding
+    # (A + Rd) * (l*A^2 + j*A + i) - (h*A^2 + g*A + f) = 0
+    c2 = j - h + l * Rd
+    c1 = i + j * Rd - g
+    c0 = i * Rd - f
+
+    # A cubic equation has up to three solutions (roots), but only one of them is the
+    # CO2 assimilation we are looking for. A root is only valid if:
+    #   1. Gross assimilation is not negative (A + Rd >= 0), and
+    #   2. The CO2 concentration at the leaf surface (Cs = Ca - A/gb) is above the
+    #      compensation point (Cs_star). Below it, the stomatal conductance model
+    #      would give a negative or infinite conductance.
+    # Imagine increasing A from -Rd (darkness) upwards: the first value of A at which
+    # the CO2 demanded by photosynthesis equals the CO2 supplied by diffusion is the
+    # solution. That is the smallest valid root.
+    # We cannot simply pick "the first", "the middle" or "the last" root because their
+    # order changes with the conditions (e.g., at high VPD or low gb one root goes off
+    # to infinity and comes back from the other side).
+    # If no root is valid, this process never limits photosynthesis and we return Inf
+    # so that it is ignored when taking the minimum across limitations.
+
+    # Small tolerance so that a root equal to -Rd is not rejected because of rounding
+    # errors. ustrip() removes the units (if any) because eps() needs a plain number;
+    # multiplying by Rd puts the units back.
+    tol = sqrt(eps(ustrip(Rd))) * Rd
+    # Short function that checks the two conditions described above (plus that the
+    # root is a proper number and not Inf or NaN)
+    valid(A) = isfinite(ustrip(A)) && A + Rd >= -tol && Ca - A / gb > Cs_star
+    # Start with Inf (with the same units as Rd) and keep the smallest valid root
+    best = typemax(ustrip(Rd)) * oneunit(Rd)
+    for A in cubic_real_roots(l, c2, c1, c0)
+        if valid(A) && A < best
+            best = A
+        end
+    end
+    return best
+end
+
+# Calculate all the real roots of the cubic equation l*A^3 + c2*A^2 + c1*A + c0 = 0.
+# Returns a tuple with one or three values (or zero, one or two when l = 0).
+# The formulas follow the classical solution of the cubic (e.g., Numerical Recipes,
+# section 5.6).
+function cubic_real_roots(l, c2, c1, c0)
+    # When l = 0 there is no A^3 term and the equation is a quadratic
+    if iszero(l)
+        return quadratic_real_roots(c2, c1, c0)
+    end
+    # Divide by l so that the equation becomes A^3 + p*A^2 + q*A + r = 0
+    p = c2 / l
+    q = c1 / l
+    r = c0 / l
+    # Auxiliary variables of the classical solution. Comparing U^2 with Q^3 tells
+    # us whether the cubic has three real roots or only one
     Q = (p^2 - 3 * q) / 9
     U = (2 * p^3 - 9 * p * q + 27 * r) / 54
-    Psi = acos(U / sqrt(Q^3))
-    A = -2 * sqrt(Q) * cos((Psi + 4 * pi) / 3) - p / 3
+    if Q > zero(Q) && U^2 <= Q^3
+        # Three real roots, calculated with the trigonometric formula.
+        # U/sqrt(Q^3) should be between -1 and 1, but rounding errors can push it
+        # slightly outside, where acos() would fail, so we clamp it to that range.
+        Psi = acos(clamp(U / sqrt(Q^3), -1, 1))
+        root1 = -2 * sqrt(Q) * cos(Psi / 3) - p / 3
+        root2 = -2 * sqrt(Q) * cos((Psi + 2pi) / 3) - p / 3
+        root3 = -2 * sqrt(Q) * cos((Psi - 2pi) / 3) - p / 3
+        roots = (root1, root2, root3)
+    else
+        # Only one real root (the other two are complex numbers), calculated with
+        # Cardano's formula. cbrt() is the cube root and sign(U) is -1, 0 or 1
+        S = -sign(U) * cbrt(abs(U) + sqrt(U^2 - Q^3))
+        # T = Q/S, but avoid dividing by zero when S = 0 (then T = 0 too)
+        T = iszero(S) ? zero(S) : Q / S
+        roots = (S + T - p / 3,)
+    end
+    # When l is very close to zero, p, q and r are very large numbers and the roots
+    # lose accuracy. One step of Newton's method on the original equation fixes this
+    return map(A -> newton_cubic(A, l, c2, c1, c0), roots)
+end
+
+# One step of Newton's method to improve an approximate root A of the cubic equation
+# F(A) = l*A^3 + c2*A^2 + c1*A + c0 = 0. The new estimate is A - F(A)/F'(A), where
+# F'(A) = 3*l*A^2 + 2*c2*A + c1 is the derivative of F.
+function newton_cubic(A, l, c2, c1, c0)
+    # F and its derivative written in nested form (same result, fewer rounding errors)
+    F = ((l * A + c2) * A + c1) * A + c0
+    dF = (3 * l * A + 2 * c2) * A + c1
+    Anew = A - F / dF
+    # If the step fails (e.g., dF = 0 gives Inf or NaN), keep the original estimate
+    return isfinite(ustrip(Anew)) ? Anew : A
+end
+
+# Calculate the real roots of the quadratic equation c2*A^2 + c1*A + c0 = 0.
+# Returns a tuple with zero, one or two values.
+# The usual formula (-c1 ± sqrt(disc))/(2*c2) loses accuracy when one of the roots is
+# much smaller than the other (subtraction of two almost equal numbers). Instead, we
+# first compute w = -(c1 ± sqrt(disc))/2, choosing the sign that adds two numbers
+# of the same sign, and then the roots are w/c2 and c0/w (which is equivalent).
+function quadratic_real_roots(c2, c1, c0)
+    disc = c1^2 - 4 * c2 * c0
+    # A negative discriminant means that there are no real roots
+    if disc < zero(disc)
+        return ()
+    end
+    # copysign(1, c1) is +1 or -1 depending on the sign of c1 (ustrip removes units)
+    w = -(c1 + copysign(one(ustrip(c1)), ustrip(c1)) * sqrt(disc)) / 2
+    # If c2 = 0 the equation is linear (c1*A + c0 = 0) with a single root -c0/c1 = c0/w
+    if iszero(c2)
+        return (c0 / w,)
+    end
+    # If w = 0 then c1 = 0 and c0 = 0, so A = 0 is a double root
+    if iszero(w)
+        return (w / c2,)
+    end
+    return (w / c2, c0 / w)
 end

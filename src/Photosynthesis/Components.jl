@@ -53,6 +53,11 @@ zeroflux(::Type{T}) where {T <: Quantity} = 0.0μmol / m^2 / s
 zeroconc(::Type{T}) where {T <: Real} = T(0.0) # μmol/mol
 zeroconc(::Type{T}) where {T <: Quantity} = 0.0μmol / mol
 
+# Express temperatures with units in Kelvin (e.g., when given in °C). Plain
+# numbers are assumed to be in Kelvin already.
+to_kelvin(T::Quantity) = uconvert(K, T)
+to_kelvin(T) = T
+
 ###############################################################################
 ########################### Temperature responses #############################
 ###############################################################################

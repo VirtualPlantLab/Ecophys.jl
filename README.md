@@ -12,9 +12,9 @@
 **This package is still in development**
 
 This package contains modules describing different ecophysiological functions of
-plants, including processes such as photosynthesis, respiration, transpiration
-or phenology. They may be used as standalone or as a component of a plant growth
-model.
+plants, including leaf photosynthesis, stomatal conductance, transpiration, the
+leaf energy balance and organ growth. They may be used as standalone or as a
+component of a plant growth model.
 
 ## Installation
 
@@ -36,7 +36,7 @@ Pkg.add(url = "https://github.com/VirtualPlantLab/Ecophys.jl.git", rev = "master
 The module Photosynthesis contains functions to calculate leaf CO2 assimilation
 and stomatal conductance for C3 and C4 species, based on the work by [Yin & Struik (2009, NJAS)](https://www.tandfonline.com/doi/full/10.1016/j.njas.2009.07.001).
 To create a model, use the corresponding function (`C3()` or `C4()`) and pass the
-parameters as keyword arguments (they all have default values that correspond to Tables 2 the original publication):
+parameters as keyword arguments (they all have default values that correspond to Table 2 of the original publication):
 
 ```julia
 using Ecophys
@@ -53,7 +53,7 @@ A_c4, gs_c4  = photosynthesis(c4, PAR = 100.0)
 ```
 
 It is also possible to work with physical units using the Unitful.jl package. In
-such case, the functions `C3Q()` and `C4Q` should be used to create the model but
+such case, the functions `C3Q()` and `C4Q()` should be used to create the model but
 now the parameters are stored as `Quantity` objects:
 
 ```julia
@@ -71,6 +71,16 @@ A_c3, gs_c3  = photosynthesis(c3Q, PAR = 100.0μmol/m^2/s)
 A_c4, gs_c4  = photosynthesis(c4Q, PAR = 100.0μmol/m^2/s)
 ```
 
+Temperatures may be given in any unit (e.g., °C) and the results are always
+returned in μmol/m^2/s (CO2 assimilation) and mol/m^2/s (stomatal conductance to
+CO2), whatever the units of the inputs:
+
+```julia
+A_c3, gs_c3  = photosynthesis(c3Q, PAR = 100.0μmol/m^2/s, Tleaf = 20.0°C)
+```
+
+Without units, the leaf temperature must be given in K (e.g., `Tleaf = 293.15`).
+
 ## Leaf Energy Balance
 
 Ecophys may also compute the leaf energy balance to couple photosynthesis,
@@ -78,8 +88,8 @@ transpiration and leaf temperature. In addition to the models of photosynthesis
 and stomatal conductance mentioned in the above, additional models of boundary
 layer conductance and leaf optical properties are required.
 
-Currently, only a simple model of optical properties is avaiable that defines
-the leaf absorptance in PAR and NIR and its emmisivity in the thermal domain.
+Currently, only a simple model of optical properties is available that defines
+the leaf absorptance in PAR and NIR and its emissivity in the thermal domain.
 This model is created using the `SimpleOptical()` function (defaults are provided):
 
 ```julia
@@ -93,26 +103,48 @@ model only accounts for the leaf characteristic length and is the most common
 approach (as before, a version that supports `Quantity` objects is also available):
 
 ```julia
-gb = simplegb(d = 0.1)
-gbQ = simplegbQ(d = 0.1m)
+gb_simple = simplegb(d = 0.1)
+gb_simpleQ = simplegbQ(d = 0.1m)
 ```
 
 The second model is more complex as it takes into account the aspect ratio (length/width) of
-the leaf as well as its inclination angle. It will also distinguish between the
+the leaf as well as its inclination angle (in degrees). It will also distinguish between the
 boundary layer conductance of the front and back side of the leaf. This model
 relies on unpublished equations fitted to the data reviewed by
-[Schuepp (1993, New Phyto)](https://nph.onlinelibrary.wiley.com/doi/10.1111/j.1469-8137.1993.tb03898.x):
+[Schuepp (1993, New Phytol)](https://nph.onlinelibrary.wiley.com/doi/10.1111/j.1469-8137.1993.tb03898.x):
 
 ```julia
-gbang = gbAngle(d = 0.1, ang = π/4, ar = 0.1)
-gbangQ = gbAngleQ(d = 0.1m, ang = π/4, ar = 0.1)
+gb_angle = gbAngle(d = 0.1, ang = 45.0, ar = 0.1)
+gb_angleQ = gbAngleQ(d = 0.1m, ang = 45.0, ar = 0.1)
 ```
 
 The leaf energy balance is then computed using `solve_energy_balance()` which
 will compute the leaf temperature that closes the energy balance as well as the
-corresponding CO2 assimilation and transpiration:
+corresponding CO2 assimilation and transpiration (returned as a named tuple with
+fields `Tleaf`, `A` and `Tr`). As for photosynthesis, the air temperature is given
+in K without units, or in any temperature unit with units (leaf temperature is
+always returned in K):
 
 ```julia
-Tleaf, A, Tr = solve_energy_balance(c3; gb = gb, opt = opt, PAR = 100.0, ws = 5.0)
-TleafangQ, AangQ, TrangQ = solve_energy_balance(c3Q; gb = gbangQ, opt = opt, PAR = 100.0μmol/m^2/s, ws = 5.0m/s)
+Tleaf, A, Tr = solve_energy_balance(c3; gb = gb_simple, opt = opt, PAR = 100.0, ws = 5.0, Tair = 293.15)
+TleafQ, AQ, TrQ = solve_energy_balance(c3Q; gb = gb_angleQ, opt = opt, PAR = 100.0μmol/m^2/s, ws = 5.0m/s, Tair = 20.0°C)
+```
+
+Use `verbose = true` to print the progress of the algorithm that searches for
+the leaf temperature.
+
+## Growth
+
+The module Growth contains functions to calculate the potential growth rate of
+an organ as a function of thermal time, using the sigmoid model of
+[Yin et al. (2003, Ann Bot)](https://doi.org/10.1093/aob/mcg029), and the
+construction costs of new dry matter (assimilate requirement, CO2 production and
+carbon content) from its biochemical composition, following
+[Penning de Vries & van Laar (1982)](https://edepot.wur.nl/172216). The parameters of an organ are stored with `Organ()` (or `OrganQ()`
+with units):
+
+```julia
+organ = Organ(tt = 40.0, wmax = 0.1) # Thermal time (°C d) and maximum weight (g)
+GR = compute_potential_GR(organ)     # Potential growth rate (g/d)
+costs = compute_ASRQ(organ.f)        # Growth costs from the composition of the organ
 ```
