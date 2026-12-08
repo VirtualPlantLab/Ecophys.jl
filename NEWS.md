@@ -2,7 +2,7 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
-# Ecophys 0.1.4 (unreleased)
+# Ecophys 0.1.4 (2026-12-08)
 
 Bug fixes in the boundary layer conductance and the potential growth rate of organs.
 Boundary layer conductance changes substantially and so do leaf temperature, transpiration
