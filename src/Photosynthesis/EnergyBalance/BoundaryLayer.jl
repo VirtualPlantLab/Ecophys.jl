@@ -55,7 +55,7 @@ function gb(p::gbType, ws, Tleaf, Tair, P)
     # Boundary layer conductances
     gbh = Nu * k / p.d / Mv
     gbw = gbh / 0.93
-    gbc = gbw * 1.37
+    gbc = gbw / 1.37 # CO2 diffuses more slowly than water vapour
 
     (gbh, gbw, gbc)
 end
@@ -66,10 +66,12 @@ transition() = (log(999) / 5e3, 2e4)
 # Compute Nusselt number under forced convection for a horizontal flat plate
 Nulam(Re) = 0.6 * Re^0.5
 Nuturb(Re) = 0.032 * Re^0.8
+# Weight of turbulent flow: goes from 0 (laminar, low Re) to 1 (turbulent, high Re)
 Nulog(Re, k, Reo) = 1 / (1 + exp(-k * (Re - Reo)))
 function Nuforc(Re)
     k, Reo = transition()
-    Nulam(Re) * Nulog(Re, k, Reo) + (1 - Nulog(Re, k, Reo)) * Nuturb(Re)
+    w = Nulog(Re, k, Reo)
+    (1 - w) * Nulam(Re) + w * Nuturb(Re)
 end
 
 ##### Classic model of boundary layer conductance #####
