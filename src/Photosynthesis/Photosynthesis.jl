@@ -13,6 +13,7 @@ abstract type Ags end
 include("Components.jl")
 include("FvCB/C3.jl")
 include("FvCB/C4.jl")
+include("FvCB/FixedGs.jl")
 include("EnergyBalance/BoundaryLayer.jl")
 include("EnergyBalance/EnergyBalance.jl")
 

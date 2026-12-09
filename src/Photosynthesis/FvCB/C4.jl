@@ -172,18 +172,29 @@ function photosynthesis(p::C4;
     O2 = 210e3,
     gb = 0.5,
     net = true,
-    Tair = Tleaf)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
+    Tair = Tleaf,
+    gsw = nothing)
+    if isnothing(gsw)
+        photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
+    else
+        photosynthesis_fixed_gs(p, PAR, Tleaf, Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
 end
 function photosynthesis(p::C4Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
     Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true,
-    Tair = Tleaf)
-    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
+    Tair = Tleaf, gsw = nothing)
+    out = if isnothing(gsw)
+        photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
+    else
+        photosynthesis_fixed_gs(p, PAR, to_kelvin(Tleaf), Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
     canonical_output(out)
 end
 
 # Values of the parameters of the C4 model at leaf temperature (and the rates of
-# electron transport at the given PAR)
+# electron transport at the given PAR). Shared by the model with stomatal
+# conductance calculated by the model and the model with stomatal conductance
+# supplied by the user
 function C4_rates(p::C4Type, PAR, Tleaf)
     Rd = arrhenius(p.Rd25, p.E_Rd, Tleaf) # μmol/m2/s
     Sco = arrhenius(p.Sco25, p.E_Sco, Tleaf)

@@ -110,6 +110,21 @@ function VPD(Tleaf, Tair, RH)
 end
 
 ###############################################################################
+######################### User-supplied conductance ###########################
+###############################################################################
+
+# Stomatal conductance to CO2 from the conductance to water vapour supplied by the
+# user (ratio of diffusivities of water vapour and CO2 in air). With units, the
+# result is expressed in mol/m^2/s so that units do not pile up in the solvers
+function gsc_from_gsw(gsw)
+    gsw > zero(gsw) ||
+        throw(ArgumentError("stomatal conductance to water vapour (gsw) must be positive, got $gsw"))
+    canonical_conductance(gsw / 1.6)
+end
+canonical_conductance(g::Quantity) = uconvert(mol / m^2 / s, g)
+canonical_conductance(g) = g
+
+###############################################################################
 ################################ Air properties ###############################
 ###############################################################################
 

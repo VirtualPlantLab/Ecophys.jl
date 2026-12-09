@@ -191,10 +191,10 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
 end
 
 """
-    photosynthesis(par::C3; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf)
-    photosynthesis(par::C4; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf)
-    photosynthesis(par::C3Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf)
-    photosynthesis(par::C4Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf)
+    photosynthesis(par::C3; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf, gsw = nothing)
+    photosynthesis(par::C4; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf, gsw = nothing)
+    photosynthesis(par::C3Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf, gsw = nothing)
+    photosynthesis(par::C4Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf, gsw = nothing)
 
 Calculate net or gross CO2 assimilation (umol/m2/s)
 and stomatal condutance to fluxes of CO2 (mol/m2/s) as a function of
@@ -210,10 +210,32 @@ from the vapour pressure at saturation at leaf temperature and the vapour pressu
 the air, given by `RH` at air temperature (`Tair`, K). If `Tair` is not given, it is
 assumed to be equal to `Tleaf`.
 
+Alternatively, the stomatal conductance to water vapour may be supplied by the user
+(`gsw`, mol/m2/s; e.g., measured, or reduced by water stress), in which case CO2
+assimilation is calculated for that conductance, the parameters of the stomatal
+conductance model (`gso`, `a1` and `b1`) are ignored and so are `RH` and `Tair`.
+`gsw` must be positive (the cuticular conductance should be included). The stomatal
+conductance returned by the function is always the conductance to CO2 (`gsw/1.6` when
+`gsw` is supplied).
+
 For the unitful models (`C3Q` and `C4Q`), inputs and parameters may be given in
-any unit of the right dimension (e.g., `Tleaf` in °C, `O2` in mmol/mol or
-activation energies in kJ/mol). The outputs are always returned in μmol/m^2/s
-(CO2 assimilation) and mol/m^2/s (stomatal conductance).
+any unit of the right dimension (e.g., `Tleaf` in °C, `O2` in mmol/mol, `gsw` in
+mmol/m^2/s or activation energies in kJ/mol). The outputs are always returned in
+μmol/m^2/s (CO2 assimilation) and mol/m^2/s (stomatal conductance).
+
+# Examples
+
+```jldoctest
+julia> out = photosynthesis(C3(), PAR = 1500.0, Tleaf = 300.0, gb = 1.0);
+
+julia> out2 = photosynthesis(C3(), PAR = 1500.0, Tleaf = 300.0, gb = 1.0, gsw = 1.6 * out.gs);
+
+julia> out2.A ≈ out.A
+true
+
+julia> photosynthesis(C3(), PAR = 1500.0, Tleaf = 300.0, gb = 1.0, gsw = 0.05).A < out.A
+true
+```
 """
 function photosynthesis(p::C3;
     PAR = 1000.0,
@@ -223,13 +245,22 @@ function photosynthesis(p::C3;
     O2 = 210e3,
     gb = 0.5,
     net = true,
-    Tair = Tleaf)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
+    Tair = Tleaf,
+    gsw = nothing)
+    if isnothing(gsw)
+        photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
+    else
+        photosynthesis_fixed_gs(p, PAR, Tleaf, Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
 end
 function photosynthesis(p::C3Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
     Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true,
-    Tair = Tleaf)
-    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
+    Tair = Tleaf, gsw = nothing)
+    out = if isnothing(gsw)
+        photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
+    else
+        photosynthesis_fixed_gs(p, PAR, to_kelvin(Tleaf), Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
     canonical_output(out)
 end
 
@@ -239,7 +270,9 @@ canonical_output(out) = (A = uconvert(μmol / m^2 / s, out.A),
     gs = uconvert(mol / m^2 / s, out.gs))
 
 # Values of the parameters of the C3 model at leaf temperature (and the rate of
-# electron transport at the given PAR)
+# electron transport at the given PAR). Shared by the model with stomatal
+# conductance calculated by the model and the model with stomatal conductance
+# supplied by the user
 function C3_rates(p::C3Type, PAR, Tleaf, O2)
     Rd = arrhenius(p.Rd25, p.E_Rd, Tleaf) # μmol/m2/s
     Sco = arrhenius(p.Sco25, p.E_Sco, Tleaf)

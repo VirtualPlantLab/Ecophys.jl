@@ -4,7 +4,11 @@ We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
 # Ecophys (unreleased)
 
-Bug fix in the vapour pressure deficit that changes the results of the energy balance.
+New feature: photosynthesis and the energy balance can be calculated for a stomatal
+conductance supplied by the user (e.g., measured or reduced by water stress), and a
+bug fix in the vapour pressure deficit that changes the results of the energy balance.
+
+- Add the keyword argument `gsw` (stomatal conductance to water vapour, mol/m^2/s) to `photosynthesis`, `solve_energy_balance` and `energybalance` (#15, #10). When given, CO2 assimilation is calculated for that conductance rather than with the stomatal conductance model, whose parameters (`gso`, `a1`, `b1`) are then ignored. Each limitation of the C3 and C4 models is solved analytically (a quadratic equation, as CO2 at the site of carboxylation becomes a linear function of A). In `solve_energy_balance`, leaf temperature and transpiration are calculated with the supplied conductance and CO2 assimilation at the resulting leaf temperature, which allows calculating the effect of water stress (as in Supplementary Material S3 of Yin & Struik, 2017). `gsw` must be positive (an `ArgumentError` is thrown otherwise). The stomatal conductance returned by `photosynthesis` is still the conductance to CO2 (`gsw/1.6`). Without `gsw` (the default), results are unchanged.
 
 - Fix the vapour pressure deficit (VPD) that drives transpiration: it was calculated from the saturated vapour pressure at the average of leaf and air temperature times `1 - RH`, rather than as the leaf-to-air deficit, i.e., the difference between the saturated vapour pressure at leaf temperature and the vapour pressure of the air (`RH` at air temperature). This affects `transpiration`, `energybalance` and `solve_energy_balance`. For leaves warmer than the air, the deficit and transpiration increase: with the default parameters and 1000-1500 μmol/m^2/s of PAR, leaves from `solve_energy_balance` (C3 and C4, RH between 0.5 and 0.75) are 0.35-0.55 K cooler, transpiration is 9-21% higher and CO2 assimilation is 1.5-6% lower (these changes include the effect of the leaf-to-air VPD on stomatal conductance, see below). `transpiration` can now be negative (condensation) when the leaf is colder than the dew point of the air.
 
