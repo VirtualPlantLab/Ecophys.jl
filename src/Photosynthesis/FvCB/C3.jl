@@ -230,12 +230,9 @@ end
 canonical_output(out) = (A = uconvert(μmol / m^2 / s, out.A),
     gs = uconvert(mol / m^2 / s, out.gs))
 
-function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
-    # Calculate VPD at leaf temperature (Pa)
-    vpd = VPD(Tleaf, RH)
-    fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
-
-    # Calculate values of parameters at Tleaf
+# Values of the parameters of the C3 model at leaf temperature (and the rate of
+# electron transport at the given PAR)
+function C3_rates(p::C3Type, PAR, Tleaf, O2)
     Rd = arrhenius(p.Rd25, p.E_Rd, Tleaf) # μmol/m2/s
     Sco = arrhenius(p.Sco25, p.E_Sco, Tleaf)
     Vcmax = arrhenius(p.Vcmax25, p.E_Vcmax, Tleaf) # μmol/m2/s
@@ -244,9 +241,26 @@ function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Jmax = peaked(p.Jmax25, p.E_Jmax, p.D_Jmax, p.S_Jmax, Tleaf) # μmol/m2/s
     TPU = peaked(p.TPU25, p.E_TPU, p.D_TPU, p.S_TPU, Tleaf) # μmol/m2/s
     gm = peaked(p.gm25, p.E_gm, p.D_gm, p.S_gm, Tleaf) # mol/m2/s
+    # CO2 compensation point in the absence of Rd
+    gamma_star = 0.5 * O2 / Sco # μmol/mol
+    # Electron transport
+    alpha = p.simpleJ ? p.k2ll : p.Phi2 * p.sigma2 * p.beta * (1 - p.fpseudo / (1 - p.fcyc))
+    J = (alpha * PAR + Jmax -
+         sqrt((alpha * PAR + Jmax)^2.0 - 4.0 * p.theta * alpha * Jmax * PAR)) /
+        (2 * p.theta) # μmol/m2/s
+    return (Rd = Rd, Vcmax = Vcmax, Kmc = Kmc, Kmo = Kmo, J = J, TPU = TPU, gm = gm,
+        gamma_star = gamma_star)
+end
+
+function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
+    # Calculate VPD at leaf temperature (Pa)
+    vpd = VPD(Tleaf, RH)
+    fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
+
+    # Calculate values of parameters at Tleaf
+    (; Rd, Vcmax, Kmc, Kmo, J, TPU, gm, gamma_star) = C3_rates(p, PAR, Tleaf, O2)
 
     # Parameters for CO2 diffusion
-    gamma_star = 0.5 * O2 / Sco # μmol/mol
     Ci_star = gamma_star - Rd / gm # μmol/mol
 
     # Photosynthesis limited by Rubisco
@@ -255,10 +269,6 @@ function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Ac = solveAC3(gm, gb, p.gso, fvpd, x2_c, x1_c, gamma_star, Rd, Ca) # μmol/m2/s
 
     # Limitation by electron transport
-    alpha = p.simpleJ ? p.k2ll : p.Phi2 * p.sigma2 * p.beta * (1 - p.fpseudo / (1 - p.fcyc))
-    J = (alpha * PAR + Jmax -
-         sqrt((alpha * PAR + Jmax)^2.0 - 4.0 * p.theta * alpha * Jmax * PAR)) /
-        (2 * p.theta) # μmol/m2/s
     x1_j = J / 4.0 # μmol/m2/s
     x2_j = 2 * gamma_star # μmol/mol
     Aj = solveAC3(gm, gb, p.gso, fvpd, x2_j, x1_j, gamma_star, Rd, Ca) # μmol/m2/s
