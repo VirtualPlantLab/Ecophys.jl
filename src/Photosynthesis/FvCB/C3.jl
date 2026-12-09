@@ -191,18 +191,24 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
 end
 
 """
-    photosynthesis(par::C3, PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true)
-    photosynthesis(par::C4, PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true)
-    photosynthesis(par::C3Q, PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true)
-    photosynthesis(par::C4Q, PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true)
+    photosynthesis(par::C3; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf)
+    photosynthesis(par::C4; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf)
+    photosynthesis(par::C3Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf)
+    photosynthesis(par::C4Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf)
 
 Calculate net or gross CO2 assimilation (umol/m2/s)
 and stomatal condutance to fluxes of CO2 (mol/m2/s) as a function of
 photosynthetically active
-radiation (PAR, umol/m2/s), relative humidity (RH), leaf temperature (Tleaf,
+radiation (PAR, umol/m2/s), relative humidity of the air (RH), leaf temperature (Tleaf,
 K), air CO2 partial pressure (Ca, μmol/mol), oxygen (O2, μmol/mol) and boundary layer
 conductance to CO2 (gb, mol/m2/s). Environmental inputs must be scalar. The argument
 `net` indicates whether the net or gross CO2 assimilation should be returned.
+
+By default, stomatal conductance is calculated by the model as a function of CO2
+assimilation and the leaf-to-air vapour pressure deficit. The latter is calculated
+from the vapour pressure at saturation at leaf temperature and the vapour pressure of
+the air, given by `RH` at air temperature (`Tair`, K). If `Tair` is not given, it is
+assumed to be equal to `Tleaf`.
 
 For the unitful models (`C3Q` and `C4Q`), inputs and parameters may be given in
 any unit of the right dimension (e.g., `Tleaf` in °C, `O2` in mmol/mol or
@@ -216,12 +222,14 @@ function photosynthesis(p::C3;
     Ca = 400.0,
     O2 = 210e3,
     gb = 0.5,
-    net = true)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net)
+    net = true,
+    Tair = Tleaf)
+    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
 end
 function photosynthesis(p::C3Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
-    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true)
-    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net)
+    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true,
+    Tair = Tleaf)
+    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
     canonical_output(out)
 end
 
@@ -252,10 +260,18 @@ function C3_rates(p::C3Type, PAR, Tleaf, O2)
         gamma_star = gamma_star)
 end
 
-function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
-    # Calculate VPD at leaf temperature (Pa)
-    vpd = VPD(Tleaf, RH)
-    fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
+# Effect of the leaf-to-air vapour pressure deficit on stomatal conductance (model of
+# Yin & Struik, 2009). Negative deficits (leaf colder than the dew point of the air)
+# are treated as zero, as the empirical model is not defined for them
+function fvpd_gs(p, Tleaf, Tair, RH)
+    vpd = VPD(Tleaf, Tair, RH) # Pa
+    vpd = max(vpd, zero(vpd))
+    max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
+end
+
+function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net, Tair = Tleaf)
+    # Effect of leaf-to-air VPD on stomatal conductance
+    fvpd = fvpd_gs(p, Tleaf, Tair, RH)
 
     # Calculate values of parameters at Tleaf
     (; Rd, Vcmax, Kmc, Kmo, J, TPU, gm, gamma_star) = C3_rates(p, PAR, Tleaf, O2)

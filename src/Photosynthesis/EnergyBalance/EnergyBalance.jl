@@ -25,19 +25,23 @@ Base.@kwdef struct SimpleOptical{T <: Real} <: Optical
 end
 
 """
-    energybalance(pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2)
+    energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2)
 
-Calculate the energy balance of a leaf.
+Calculate the residual of the energy balance of a leaf (W/m^2) at a given leaf
+temperature, that is, the absorbed radiation minus the losses of sensible heat,
+latent heat and thermal radiation. The energy balance is solved when the residual is
+zero (see [`solve_energy_balance`](@ref)).
 
 # Arguments
 
+- `Tleaf`: Leaf temperature (K)
 - `pgb`: Boundary layer conductance model
 - `pAgs`: Photosynthesis and stomatal conductance model
 - `pEb`: Optical properties of the leaf
 - `PAR`: Photosynthetically active radiation (umol/m2/s)
 - `NIR`: Near-infrared radiation (W/m2)
 - `ws`: Wind speed (m/s)
-- `RH`: Relative humidity
+- `RH`: Relative humidity of the air
 - `Tair`: Air temperature (K)
 - `Ca`: Atmospheric CO2 concentration (μmol/mol)
 - `P`: Air pressure (Pa)
@@ -48,6 +52,10 @@ Calculate the energy balance of a leaf.
 Inputs maybe be either `Real` or `Quantity` types (i.e., with physical units).
 If `Quantity` types are used, the output will be a `Quantity` type and the
 temperatures may be given in any temperature unit (e.g., °C).
+
+Transpiration is driven by the leaf-to-air vapour pressure deficit, that is, the
+difference between the vapour pressure at saturation at leaf temperature and the
+vapour pressure of the air (`RH` at `Tair`).
 """
 function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2)
     # Temperatures with units may be given in any unit (e.g., °C)
@@ -56,11 +64,12 @@ function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2)
     Tavg = (Tleaf + Tair) / 2
     # Boundary layer conductance
     gbh, gbw, gbc = gb(pgb, ws, Tleaf, Tair, P)
-    # Photosynthesis and stomnatal conductance
+    # Photosynthesis and stomatal conductance
     _, gsc = photosynthesis(pAgs,
         PAR = PAR,
         RH = RH,
         Tleaf = Tleaf,
+        Tair = Tair,
         Ca = Ca,
         O2 = O2,
         gb = gbc)
@@ -75,7 +84,7 @@ function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2)
     # Latent heat
     vap_heat = MolarHeatVapour(Tavg)
     gsw = gsc * 1.6
-    vpd = VPD(Tavg, RH)
+    vpd = VPD(Tleaf, Tair, RH)
     Tr = 1 / (1 / gsw + 1 / gbw) * vpd / P
     LE = vap_heat * Tr
     # Simple model of thermal radiation
@@ -116,7 +125,7 @@ temperature is searched within ±20 K of air temperature.
 - `PAR`: Photosynthetically active radiation (umol/m2/s)
 - `NIR`: Near-infrared radiation (W/m2)
 - `ws`: Wind speed (m/s)
-- `RH`: Relative humidity
+- `RH`: Relative humidity of the air
 - `Tair`: Air temperature (K)
 - `Ca`: Atmospheric CO2 concentration (μmol/mol)
 - `P`: Air pressure (Pa)
@@ -134,6 +143,11 @@ Inputs maybe be either `Real` or `Quantity` types from Unitful.jl (i.e., with
 physical units). If `Quantity` types are used, the output will be a `Quantity`
 type and the air temperature may be given in any temperature unit (e.g., °C),
 but the leaf temperature is always returned in K.
+
+Transpiration is driven by the leaf-to-air vapour pressure deficit, that is, the
+difference between the vapour pressure at saturation at leaf temperature and the
+vapour pressure of the air (`RH` at `Tair`). The same deficit is used by the stomatal
+conductance model.
 
 # Returns
 
@@ -166,40 +180,11 @@ const ΔTleaf = 20
 function solve_energy_balance(pAgs, pgb, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2,
     order = A42(), xatol = 0.01, maxfnevals = 100, net = true, verbose = false)
     # Find the temperature
-    Tleaf = find_zero(x -> energybalance(x,
-            pgb,
-            pAgs,
-            pEb,
-            PAR,
-            NIR,
-            ws,
-            RH,
-            Tair,
-            Ca,
-            P,
-            O2),
+    Tleaf = find_zero(x -> energybalance(x, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair,
+            Ca, P, O2),
         (Tair - ΔTleaf, Tair + ΔTleaf), order, xatol = xatol, maxfnevals = maxfnevals,
         verbose = verbose)
-    # Boundary layer conductances
-    gbh, gbw, gbc = gb(pgb, ws, Tleaf, Tair, P)
-    # A and gsc
-    A, gsc = photosynthesis(pAgs,
-        PAR = PAR,
-        Tleaf = Tleaf,
-        RH = RH,
-        Ca = Ca,
-        O2 = O2,
-        gb = gbc,
-        net = net)
-    # Transpiration
-    Tr = transpiration(gsw = gsc * 1.6,
-        gbw = gbw,
-        Tleaf = Tleaf,
-        Tair = Tair,
-        P = P,
-        RH = RH)
-    # Return the temperature and two fluxes
-    return (Tleaf = Tleaf, A = A, Tr = Tr)
+    energy_balance_fluxes(Tleaf, pAgs, pgb, PAR, ws, RH, Tair, Ca, P, O2, net)
 end
 function solve_energy_balance(pAgs, pgb, pEb, PAR::Quantity, NIR::Quantity,
     ws::Quantity, RH, Tair::Quantity, Ca::Quantity,
@@ -207,27 +192,23 @@ function solve_energy_balance(pAgs, pgb, pEb, PAR::Quantity, NIR::Quantity,
     xatol = 0.01, maxfnevals = 100, net = true, verbose = false)
     Tair = to_kelvin(Tair)
     Tau = Tair / 1.0K
-    Tleaf = find_zero(x -> energybalance(x * K,
-            pgb,
-            pAgs,
-            pEb,
-            PAR,
-            NIR,
-            ws,
-            RH,
-            Tair,
-            Ca,
-            P,
-            O2),
+    Tleaf = find_zero(x -> energybalance(x * K, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair,
+            Ca, P, O2),
         (Tau - ΔTleaf, Tau + ΔTleaf), order, xatol = xatol, maxfnevals = maxfnevals,
         verbose = verbose)
-    Tleaf *= 1K
+    energy_balance_fluxes(Tleaf * 1K, pAgs, pgb, PAR, ws, RH, Tair, Ca, P, O2, net)
+end
+
+# CO2 assimilation and transpiration at the leaf temperature that solves the energy
+# balance
+function energy_balance_fluxes(Tleaf, pAgs, pgb, PAR, ws, RH, Tair, Ca, P, O2, net)
     # Boundary layer conductances
     gbh, gbw, gbc = gb(pgb, ws, Tleaf, Tair, P)
     # A and gsc
     A, gsc = photosynthesis(pAgs,
         PAR = PAR,
         Tleaf = Tleaf,
+        Tair = Tair,
         RH = RH,
         Ca = Ca,
         O2 = O2,
@@ -249,7 +230,10 @@ end
                    RH = 0.75)
 
 Compute transpiration rate (mol/m^2/s) from conductance to water vapor and
-environmental variables.
+environmental variables. Transpiration is driven by the leaf-to-air vapour pressure
+deficit, that is, the difference between the vapour pressure at saturation at leaf
+temperature and the vapour pressure of the air (`RH` at `Tair`). It is negative
+(condensation) when the leaf is colder than the dew point of the air.
 
 # Arguments
 - `gsw`: Stomatal conductance to water vapor (mol/m^2/s)
@@ -257,7 +241,7 @@ environmental variables.
 - `Tleaf`: Leaf temperature (K)
 - `Tair`: Air temperature (K)
 - `P`: Air pressure (Pa)
-- `RH`: Relative humidity
+- `RH`: Relative humidity of the air
 
 # Details
 
@@ -268,8 +252,7 @@ independently of the units used for the inputs.
 """
 function transpiration(; gsw = 0.1, gbw = 1.0, Tleaf = 300.0, Tair = 298.0, P = 101e3,
     RH = 0.75)
-    Tavg = (to_kelvin(Tleaf) + to_kelvin(Tair)) / 2
-    vpd = VPD(Tavg, RH)
+    vpd = VPD(to_kelvin(Tleaf), to_kelvin(Tair), RH)
     Tr = 1 / (1 / gsw + 1 / gbw) * vpd / P
     return flux_in_mol(Tr)
 end

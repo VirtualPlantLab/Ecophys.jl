@@ -102,6 +102,13 @@ function VPD(T, RH)
     es(T) * (1.0 - RH)
 end
 
+# Leaf-to-air VPD: difference between the vapour pressure inside the leaf (saturated
+# at leaf temperature) and the vapour pressure of the air (relative humidity RH at
+# air temperature). It is negative when the leaf is colder than the dew point of the air
+function VPD(Tleaf, Tair, RH)
+    es(Tleaf) - RH * es(Tair)
+end
+
 ###############################################################################
 ################################ Air properties ###############################
 ###############################################################################

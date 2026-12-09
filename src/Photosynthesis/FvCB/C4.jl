@@ -171,12 +171,14 @@ function photosynthesis(p::C4;
     Ca = 400.0,
     O2 = 210e3,
     gb = 0.5,
-    net = true)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net)
+    net = true,
+    Tair = Tleaf)
+    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
 end
 function photosynthesis(p::C4Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
-    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true)
-    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net)
+    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true,
+    Tair = Tleaf)
+    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
     canonical_output(out)
 end
 
@@ -209,14 +211,13 @@ function C4_rates(p::C4Type, PAR, Tleaf)
         VpJ2 = VpJ2, x1J = x1J)
 end
 
-function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
+function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net, Tair = Tleaf)
 
     # Check whether we are using plain numbers of physical quantities
     mode = typeof(Ca)
 
-    # Calculate VPD at leaf temperature (Pa)
-    vpd = VPD(Tleaf, RH)
-    fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
+    # Effect of leaf-to-air VPD on stomatal conductance
+    fvpd = fvpd_gs(p, Tleaf, Tair, RH)
 
     # Calculate values of parameters at Tleaf
     (; Rd, Rm, Y, Vcmax, Kmc, Kmo, kp, VpJ2, x1J) = C4_rates(p, PAR, Tleaf)

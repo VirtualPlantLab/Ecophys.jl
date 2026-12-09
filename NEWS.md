@@ -2,6 +2,16 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
+# Ecophys (unreleased)
+
+Bug fix in the vapour pressure deficit that changes the results of the energy balance.
+
+- Fix the vapour pressure deficit (VPD) that drives transpiration: it was calculated from the saturated vapour pressure at the average of leaf and air temperature times `1 - RH`, rather than as the leaf-to-air deficit, i.e., the difference between the saturated vapour pressure at leaf temperature and the vapour pressure of the air (`RH` at air temperature). This affects `transpiration`, `energybalance` and `solve_energy_balance`. For leaves warmer than the air, the deficit and transpiration increase: with the default parameters and 1000-1500 μmol/m^2/s of PAR, leaves from `solve_energy_balance` (C3 and C4, RH between 0.5 and 0.75) are 0.35-0.55 K cooler, transpiration is 9-21% higher and CO2 assimilation is 1.5-6% lower (these changes include the effect of the leaf-to-air VPD on stomatal conductance, see below). `transpiration` can now be negative (condensation) when the leaf is colder than the dew point of the air.
+
+- The stomatal conductance model in `photosynthesis` now also uses the leaf-to-air VPD, through the new keyword argument `Tair` (air temperature, by default equal to `Tleaf`, which gives the same results as before). `solve_energy_balance` passes the air temperature, so stomatal conductance in the energy balance responds to the leaf-to-air VPD. Negative deficits (leaf colder than the dew point of the air) are treated as zero in the stomatal conductance model.
+
+- Fix the documented signature of `energybalance` (the leaf temperature, the first argument, was missing) and document its result (residual of the energy balance, W/m^2).
+
 # Ecophys 0.1.4 (2026-12-08)
 
 Bug fixes in the boundary layer conductance and the potential growth rate of organs.
