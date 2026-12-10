@@ -2,7 +2,7 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
-# Ecophys (unreleased)
+# Ecophys 0.1.5 (2026-12-10)
 
 New feature: photosynthesis and the energy balance can be calculated for a stomatal
 conductance supplied by the user (e.g., measured or reduced by water stress), and a
