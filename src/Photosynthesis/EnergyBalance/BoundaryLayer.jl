@@ -15,16 +15,32 @@ abstract type gbType end
 Compute boundary layer conductance for heat, water vapor and CO2.
 
 # Arguments
-- `p`: Model of boundary layer conductance
+- `p`: Model of boundary layer conductance ([`simplegb`](@ref), [`simplegbQ`](@ref),
+       [`gbAngle`](@ref) or [`gbAngleQ`](@ref))
 - `ws`: Wind speed (m/s)
 - `Tleaf`: Leaf temperature (K)
 - `Tair`: Air temperature (K)
 - `P`: Air pressure (Pa)
 
 # Returns
+
+A `NamedTuple` with fields:
 - `gbh`: Boundary layer conductance for heat (mol/m2/s)
 - `gbw`: Boundary layer conductance for water vapor (mol/m²/s)
 - `gbc`: Boundary layer conductance for CO2 (mol/m²/s)
+
+The conductances are plain numbers when the inputs are plain numbers (temperatures in
+K, wind speed in m/s, pressure in Pa) and `Quantity` objects when they have units.
+Access them by name (`out.gbw`) or by destructuring (`gbh, gbw, gbc = gb(...)`).
+
+# Examples
+
+```jldoctest
+julia> out = gb(simplegb(d = 0.05), 1.0, 300.0, 298.0, 101e3);
+
+julia> out.gbw > out.gbc
+true
+```
 """
 function gb(p::gbType, ws, Tleaf, Tair, P)
     # Temperatures with units may be given in any unit (e.g., °C)
@@ -57,7 +73,7 @@ function gb(p::gbType, ws, Tleaf, Tair, P)
     gbw = gbh / 0.93
     gbc = gbw / 1.37 # CO2 diffuses more slowly than water vapour
 
-    (gbh, gbw, gbc)
+    (gbh = gbh, gbw = gbw, gbc = gbc)
 end
 
 # Transition from laminar to turbulent flow
@@ -81,10 +97,17 @@ abstract type simplegbType <: gbType end
 """
     simplegb(; d = 0.01)
 
-Simple model of boundary layer conductance.
+Simple model of boundary layer conductance, which only accounts for the
+characteristic length of the leaf. Used by [`gb`](@ref) and
+[`solve_energy_balance`](@ref). See [`simplegbQ`](@ref) for the same model with
+physical units.
 
-# Arguments
+# Fields
 - `d`: Characteristic leaf length (m)
+
+The field is part of the public API and can be read with dot notation (`p.d`).
+`simplegb` is immutable: to change the characteristic length, create a new object
+(e.g., `simplegb(d = 0.05)`).
 """
 Base.@kwdef struct simplegb{T <: Real} <: simplegbType
     d::T = 0.01 # Characteristic length (m)
@@ -93,10 +116,15 @@ end
 """
     simplegbQ(; d = 0.01m)
 
-Simple model of boundary layer conductance using `Quantity` from Unitful.jl.
+Simple model of boundary layer conductance with the characteristic length as a
+`Quantity` from Unitful.jl. Same as [`simplegb`](@ref), but `d` may be given in any
+unit of length (e.g., `d = 5.0cm`), and is stored in the unit given.
 
-# Arguments
+# Fields
 - `d`: Characteristic leaf length (m)
+
+The field is part of the public API and can be read with dot notation (`p.d`).
+`simplegbQ` is immutable: to change the characteristic length, create a new object.
 """
 Base.@kwdef struct simplegbQ{T <: Real} <: simplegbType
     d::Quantity{T, dimension(m)} = 0.01m # Characteristic length (m)
@@ -115,28 +143,53 @@ abstract type gbAngleType <: gbType end
     d_db = 0.437, db_n = 5.175, db_KAR = 0.884,  β_0 = 3.362, d_β = 17.664, β_n = 4.727,
     β_KAR = 0.677)
 
-Model of boundary layer conductance that accounts for inclination angle and leaf
-aspect ratio (see documentation for details).
+Model of boundary layer conductance that accounts for the inclination angle and the
+aspect ratio of the leaf, as well as the differences between the front and back side
+of the leaf. It uses unpublished equations fitted to the data reviewed by Schuepp
+(1993). Used by [`gb`](@ref) and [`solve_energy_balance`](@ref). See
+[`gbAngleQ`](@ref) for the same model with physical units.
 
-# Arguments
+# Fields
 - `d`: Characteristic leaf length (m)
 - `ang`: Leaf inclination angle (°)
 - `ar`: Leaf aspect ratio (length/width)
-- `fangm`: Maximum enhancement factor due to inclination angle
-- `fangk`: Exponent in response to inclination angle
-- `α`: Effect on back boundary layer conductance due to leaf inclination angle and aspect ratio
-- `b0_0`: Parameter in the effect of aspect ratio (see documentation)
-- `d_b0`: Parameter in the effect of aspect ratio (see documentation)
-- `b0_n`: Parameter in the effect of aspect ratio (see documentation)
-- `b0_KAR`: Parameter in the effect of aspect ratio (see documentation)
-- `db_0`: Parameter in the effect of aspect ratio (see documentation)
-- `d_db`: Parameter in the effect of aspect ratio (see documentation)
-- `db_n`: Parameter in the effect of aspect ratio (see documentation)
-- `db_KAR`: Parameter in the effect of aspect ratio (see documentation)
-- `β_0`: Parameter in the effect of aspect ratio (see documentation)
-- `d_β`: Parameter in the effect of aspect ratio (see documentation)
-- `β_n`: Parameter in the effect of aspect ratio (see documentation)
-- `β_KAR`: Parameter in the effect of aspect ratio (see documentation)
+- `fangm`: Maximum enhancement factor of the front side due to inclination angle
+- `fangk`: Rate of increase of the enhancement factor of the front side with inclination angle (1/°)
+- `α`: First shape parameter of the beta function of inclination angle (back side)
+- `b0_0`, `d_b0`, `b0_n`, `b0_KAR`: Effect of aspect ratio on the baseline `b0` of the
+  enhancement factor of the back side (value at `ar = 0`, maximum increase, exponent
+  and aspect ratio at half of the increase)
+- `db_0`, `d_db`, `db_n`, `db_KAR`: Same for the height factor `db` of the beta function
+- `β_0`, `d_β`, `β_n`, `β_KAR`: Same for the second shape parameter `β` of the beta
+  function
+
+# Details
+
+The forced-convection conductance of a flat plate is multiplied by the average of
+the enhancement factors of the front and back sides of the leaf. For the front side,
+the factor increases with the inclination angle (`ang`, in degrees):
+
+    front = fangm - (fangm - 1) * exp(-fangk * ang)
+
+For the back side, the factor is a beta function of the inclination angle (relative
+to 90°), whose parameters depend on the aspect ratio (`ar`):
+
+    back = b0 + db * (ang/90)^(α - 1) * (1 - ang/90)^(β - 1) / B(α, β)
+
+where `B` is the beta function and each of `b0`, `db` and `β` is calculated from the
+aspect ratio as `X = X_0 + d_X * ar^X_n / (X_KAR^X_n + ar^X_n)`. Below 3° the
+factor of the back side is interpolated linearly to 1 at 0°.
+
+The fields are part of the public API and can be read with dot notation (e.g.,
+`p.ang`). `gbAngle` is immutable: to change a parameter, create a new object (e.g.,
+`gbAngle(d = 0.05, ang = 30.0)`). All the parameters are stored with the same
+floating-point type, so they must be given as floating-point numbers (`ang = 30.0`
+rather than `ang = 30`), or a `MethodError` is thrown.
+
+# References
+
+Schuepp, P. H. (1993). Tansley Review No. 59. Leaf boundary layers. New Phytologist,
+125(3), 477-507. https://doi.org/10.1111/j.1469-8137.1993.tb03898.x
 """
 Base.@kwdef struct gbAngle{T <: Real} <: gbAngleType
     d::T = 0.01   # Characteristic length (m)
@@ -147,7 +200,7 @@ Base.@kwdef struct gbAngle{T <: Real} <: gbAngleType
     fangk::T = 0.034 # Exponent in response
     # Effect on back boundary layer conductance due to leaf inclination angle and aspect ratio
     α::T = 2.738
-    # 1. Effect of aspect ratio on beta parameter of beta density function
+    # 1. Effect of aspect ratio on the baseline of the enhancement factor (back side)
     b0_0::T = 0.455
     d_b0::T = 2.625
     b0_n::T = 0.373
@@ -157,7 +210,7 @@ Base.@kwdef struct gbAngle{T <: Real} <: gbAngleType
     d_db::T = 0.437
     db_n::T = 5.175
     db_KAR::T = 0.884
-    # 3. Effect of aspect ratio on vertical displacement of beta density function
+    # 3. Effect of aspect ratio on the second shape parameter of the beta function
     β_0::T = 3.362
     d_β::T = 17.664
     β_n::T = 4.727
@@ -170,28 +223,45 @@ end
     d_db = 0.437, db_n = 5.175, db_KAR = 0.884,  β_0 = 3.362, d_β = 17.664, β_n = 4.727,
     β_KAR = 0.677)
 
-Model of boundary layer conductance that accounts for inclination angle and leaf
-aspect ratio (see documentation for details) using `Quantity` for Unitful.jl.
+Model of boundary layer conductance that accounts for the inclination angle and the
+aspect ratio of the leaf, with the characteristic length as a `Quantity` from
+Unitful.jl. Same as [`gbAngle`](@ref), but `d` may be given in any unit of length
+(e.g., `d = 5.0cm`) and is stored in the unit given. The other parameters are plain
+numbers (the inclination angle in degrees).
 
-# Arguments
+# Fields
 - `d`: Characteristic leaf length (m)
 - `ang`: Leaf inclination angle (°)
 - `ar`: Leaf aspect ratio (length/width)
-- `fangm`: Maximum enhancement factor due to inclination angle
-- `fangk`: Exponent in response to inclination angle
-- `α`: Effect on back boundary layer conductance due to leaf inclination angle and aspect ratio
-- `b0_0`: Parameter in the effect of aspect ratio (see documentation)
-- `d_b0`: Parameter in the effect of aspect ratio (see documentation)
-- `b0_n`: Parameter in the effect of aspect ratio (see documentation)
-- `b0_KAR`: Parameter in the effect of aspect ratio (see documentation)
-- `db_0`: Parameter in the effect of aspect ratio (see documentation)
-- `d_db`: Parameter in the effect of aspect ratio (see documentation)
-- `db_n`: Parameter in the effect of aspect ratio (see documentation)
-- `db_KAR`: Parameter in the effect of aspect ratio (see documentation)
-- `β_0`: Parameter in the effect of aspect ratio (see documentation)
-- `d_β`: Parameter in the effect of aspect ratio (see documentation)
-- `β_n`: Parameter in the effect of aspect ratio (see documentation)
-- `β_KAR`: Parameter in the effect of aspect ratio (see documentation)
+- `fangm`: Maximum enhancement factor of the front side due to inclination angle
+- `fangk`: Rate of increase of the enhancement factor of the front side with inclination angle (1/°)
+- `α`: First shape parameter of the beta function of inclination angle (back side)
+- `b0_0`, `d_b0`, `b0_n`, `b0_KAR`: Effect of aspect ratio on the baseline `b0` of the
+  enhancement factor of the back side (value at `ar = 0`, maximum increase, exponent
+  and aspect ratio at half of the increase)
+- `db_0`, `d_db`, `db_n`, `db_KAR`: Same for the height factor `db` of the beta function
+- `β_0`, `d_β`, `β_n`, `β_KAR`: Same for the second shape parameter `β` of the beta
+  function
+
+# Details
+
+The forced-convection conductance of a flat plate is multiplied by the average of
+the enhancement factors of the front and back sides of the leaf. For the front side,
+the factor increases with the inclination angle (`ang`, in degrees):
+
+    front = fangm - (fangm - 1) * exp(-fangk * ang)
+
+For the back side, the factor is a beta function of the inclination angle (relative
+to 90°), whose parameters depend on the aspect ratio (`ar`):
+
+    back = b0 + db * (ang/90)^(α - 1) * (1 - ang/90)^(β - 1) / B(α, β)
+
+where `B` is the beta function and each of `b0`, `db` and `β` is calculated from the
+aspect ratio as `X = X_0 + d_X * ar^X_n / (X_KAR^X_n + ar^X_n)`. Below 3° the
+factor of the back side is interpolated linearly to 1 at 0°.
+
+The fields are part of the public API and can be read with dot notation (e.g.,
+`p.ang`). `gbAngleQ` is immutable: to change a parameter, create a new object.
 """
 Base.@kwdef struct gbAngleQ{T <: Real, dT} <: gbAngleType
     d::dT = 0.01m # Characteristic length (m)
@@ -202,7 +272,7 @@ Base.@kwdef struct gbAngleQ{T <: Real, dT} <: gbAngleType
     fangk::T = 0.034 # Exponent in response
     # Effect on back boundary layer conductance due to leaf inclination angle and aspect ratio
     α::T = 2.738
-    # 1. Effect of aspect ratio on beta parameter of beta density function
+    # 1. Effect of aspect ratio on the baseline of the enhancement factor (back side)
     b0_0::T = 0.455
     d_b0::T = 2.625
     b0_n::T = 0.373
@@ -212,7 +282,7 @@ Base.@kwdef struct gbAngleQ{T <: Real, dT} <: gbAngleType
     d_db::T = 0.437
     db_n::T = 5.175
     db_KAR::T = 0.884
-    # 3. Effect of aspect ratio on vertical displacement of beta density function
+    # 3. Effect of aspect ratio on the second shape parameter of the beta function
     β_0::T = 3.362
     d_β::T = 17.664
     β_n::T = 4.727

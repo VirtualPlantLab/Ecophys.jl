@@ -43,6 +43,10 @@ using Ecophys
 c3 = C3(Vcmax25 = 140.0)
 c4 = C4(Vcmax25 = 140.0)
 ```
+
+Each parameter is stored in the field with the same name (documented in the
+docstrings, e.g., `?C3`). Read it with `c3.Vcmax25` and, since these models are
+mutable, modify it in place with `c3.Vcmax25 = 150.0`.
 To compute CO2 assimilation and stomatal conductance, use the `photosynthesis()` function,
 passing the photosynthesis model and the environmental conditions as inputs (with
 defaults):

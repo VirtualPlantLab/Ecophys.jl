@@ -2,6 +2,18 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.2.
 
+# Ecophys (unreleased)
+
+Documentation of the data types (#7).
+
+- The docstrings of all the models (`C3`, `C3Q`, `C4`, `C4Q`, `simplegb`, `simplegbQ`, `gbAngle`, `gbAngleQ`, `SimpleOptical`, `Organ` and `OrganQ`) list their fields, which are part of the public API, and explain how to read them (dot notation) and modify them (in place for the mutable models, by creating a new object for the immutable ones). We decided not to add access functions for each parameter, as the fields are already accessible and documented.
+
+- The docstrings of all the functions describe the type of the result (`NamedTuple` or number, with or without units). The documentation has an overview of the data types and results of each module.
+
+- `gb` returns a `NamedTuple` with fields `gbh`, `gbw` and `gbc` instead of a `Tuple`. Code that destructures or indexes the result is not affected.
+
+- The parameters of `gbAngle` and `gbAngleQ` are documented with the equations that use them (they referred to documentation that did not exist, and the comments of two groups of parameters were swapped). Fix the documented signature of `C4Q` (it was shown as `C4`) and the description of `fpseudo` in `C4` and `C4Q`.
+
 # Ecophys 0.1.5 (2026-12-10)
 
 New feature: photosynthesis and the energy balance can be calculated for a stomatal

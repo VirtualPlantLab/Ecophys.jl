@@ -8,14 +8,24 @@ These values can be used to compute growth respiration. Different tissues (speci
 Growth costs are computed given the fraction of dry matter allocated to different carbon pools according to specific composition of the tissue:
     f = [carbohydrates, proteins, lipids, lignin, organic acids, minerals]
 
-    The assimilate requirement (ASRQ, g) is the amount of assimilates required to produce 1 g of dry matter.
-    The CO2 production factor (CO2PFF, g) is the amount of CO2 produced per g of dry matter.
-    The carbon fraction (CF, g C/g) is the fraction of dry matter that is carbon.
+The fractions are stored in the field `f` of [`Organ`](@ref) and [`OrganQ`](@ref),
+so `compute_ASRQ(organ.f)` gives the growth costs of an organ.
+
+# Returns
+
+A `NamedTuple` with fields:
+- `ASRQ`: assimilate requirement, the amount of assimilates required to produce 1 g of dry matter (g assimilates/g)
+- `CO2PFF`: CO2 production factor, the amount of CO2 produced per g of dry matter (g CO2/g)
+- `CF`: carbon fraction, the fraction of dry matter that is carbon (g C/g)
+
+Access them by name (`costs.ASRQ`) or by destructuring (`ASRQ, CO2PFF, CF = compute_ASRQ(f)`).
 
 # Examples
-```julia
-f = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06]
-compute_ASRQ(f)
+```jldoctest
+julia> costs = compute_ASRQ([0.53, 0.25, 0.05, 0.05, 0.06, 0.06]);
+
+julia> costs.ASRQ > 1
+true
 ```
 
 Citations:
