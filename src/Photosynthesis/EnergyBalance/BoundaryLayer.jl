@@ -112,6 +112,8 @@ The field is part of the public API and can be read with dot notation (`p.d`).
 Base.@kwdef struct simplegb{T <: Real} <: simplegbType
     d::T = 0.01 # Characteristic length (m)
 end
+# Accept integers (converted to floating-point numbers)
+simplegb(d::Integer) = simplegb(float(d))
 
 """
     simplegbQ(; d = 0.01m)
@@ -129,6 +131,8 @@ The field is part of the public API and can be read with dot notation (`p.d`).
 Base.@kwdef struct simplegbQ{T <: Real} <: simplegbType
     d::Quantity{T, dimension(m)} = 0.01m # Characteristic length (m)
 end
+# Accept integers (converted to floating-point numbers)
+simplegbQ(d::Quantity{<:Integer, dimension(m)}) = simplegbQ(float(d))
 
 function enhancegb(p::simplegbType)
     return (1.0, 1.0)
@@ -182,9 +186,9 @@ factor of the back side is interpolated linearly to 1 at 0°.
 
 The fields are part of the public API and can be read with dot notation (e.g.,
 `p.ang`). `gbAngle` is immutable: to change a parameter, create a new object (e.g.,
-`gbAngle(d = 0.05, ang = 30.0)`). All the parameters are stored with the same
-floating-point type, so they must be given as floating-point numbers (`ang = 30.0`
-rather than `ang = 30`), or a `MethodError` is thrown.
+`gbAngle(d = 0.05, ang = 30)`). Parameters may be given as integers or floating-point numbers of any precision
+(e.g., `ang = 30`): they are all converted to a common floating-point type
+(`Float64` unless all of them have a lower precision).
 
 # References
 
@@ -216,6 +220,8 @@ Base.@kwdef struct gbAngle{T <: Real} <: gbAngleType
     β_n::T = 4.727
     β_KAR::T = 0.677
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+gbAngle(args...) = gbAngle{parameter_type(args...)}(args...)
 
 """
     gbAngleQ(; d = 0.01m, ang = 0.0, ar = 1.0, fangm = 1.381, fangk = 0.034,
@@ -288,6 +294,8 @@ Base.@kwdef struct gbAngleQ{T <: Real, dT} <: gbAngleType
     β_n::T = 4.727
     β_KAR::T = 0.677
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+gbAngleQ(d, args...) = gbAngleQ{parameter_type(args...), typeof(float(d))}(float(d), args...)
 
 # Compute the effects of leaf angle and aspect ratio on the front and back boundary layer conductance
 function enhancegb(p::gbAngleType)

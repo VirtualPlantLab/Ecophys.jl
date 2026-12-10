@@ -22,14 +22,17 @@ all the properties are dimensionless.
 
 The fields are part of the public API and can be read with dot notation (e.g.,
 `p.αPAR`). `SimpleOptical` is immutable: to change a property, create a new object
-(e.g., `SimpleOptical(αPAR = 0.8)`). All the properties are stored with the same
-floating-point type, so they must be given as floating-point numbers.
+(e.g., `SimpleOptical(αPAR = 0.8)`). The properties may be given as integers or
+floating-point numbers of any precision, and are converted to a common floating-point
+type.
 """
 Base.@kwdef struct SimpleOptical{T <: Real} <: Optical
     αPAR::T = 0.85
     αNIR::T = 0.20
     ϵ::T = 0.95
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+SimpleOptical(args...) = SimpleOptical{parameter_type(args...)}(args...)
 
 """
     energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2; gsw = nothing)
@@ -70,9 +73,7 @@ vapour pressure of the air (`RH` at `Tair`).
 # Returns
 
 The residual of the energy balance (W/m^2): a plain number without units, or a
-`Quantity` with units. The units of the `Quantity` depend on those of the inputs and
-are usually shown in SI base units (kg s^-3, which is the same as W/m^2); use
-`uconvert(u"W/m^2", res)` to express it in W/m^2.
+`Quantity` in W/m^2 with units (whatever the units of the inputs).
 """
 function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2;
     gsw = nothing)
@@ -101,8 +102,14 @@ function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2;
     Rb = thermal(Tair, pEb) - thermal(Tleaf, pEb)
     # Residue of energy balance
     res = Q + Rb - H - LE
-    res
+    flux_in_W(res)
 end
+
+# With units, express an energy flux in W/m^2 (otherwise the units would depend on the
+# inputs and be shown in SI base units, kg s^-3). Without units, the number is
+# returned unchanged.
+flux_in_W(res::Quantity) = uconvert(W / m^2, res)
+flux_in_W(res) = res
 
 # Stomatal conductance to water vapour: calculated by the photosynthesis and stomatal
 # conductance model or supplied by the user

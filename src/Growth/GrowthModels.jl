@@ -77,8 +77,9 @@ The parameters must satisfy `tb ≤ tm < te`.
 The fields listed above are part of the public API. Read a parameter with dot
 notation (`p.wmax`) and, since `OrganQ` is mutable, modify it in place with a value
 of the right dimension (e.g., `p.tt += 10.0u"K*d"`; a value with the wrong dimension
-throws a `Unitful.DimensionError`). The numerical values of all the parameters must
-have the same floating-point type.
+throws a `Unitful.DimensionError`). The numerical values may be integers or
+floating-point numbers (e.g., `tt = 30u"K*d"`), and are converted to a common
+floating-point type.
 """
 Base.@kwdef mutable struct OrganQ{T <: Real} <: OrganType
     f::Vector{T} = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06] # Fractions of dry matter allocated to different carbon pools of newly formed material
@@ -87,6 +88,11 @@ Base.@kwdef mutable struct OrganQ{T <: Real} <: OrganType
     tb::Quantity{T, dimension(ThermalTime)} = 10.0ThermalTime # Thermal time at which growth begins
     wmax::Quantity{T, dimension(g)} = 0.1g # Maximum organ weight
     tt::Quantity{T, dimension(ThermalTime)} = 20.0ThermalTime # Current thermal time
+end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+function OrganQ(f, args...)
+    T = float(promote_type(eltype(f), map(x -> typeof(ustrip(x)), args)...))
+    OrganQ{T}(f, args...)
 end
 
 """

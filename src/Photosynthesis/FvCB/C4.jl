@@ -53,9 +53,9 @@ Table 2 of Yin & Struik, 2009) and is stored in the field with the same name.
 
 The fields listed above are part of the public API. Read a parameter with dot
 notation (`p.Vcmax25`) and, since `C4` is mutable, modify it in place (e.g.,
-`p.Vcmax25 = 100.0`). All the parameters are stored with the same floating-point
-type, so they must be given as floating-point numbers in the constructor
-(`Vcmax25 = 100.0` rather than `Vcmax25 = 100`), or a `MethodError` is thrown.
+`p.Vcmax25 = 100.0`). Parameters may be given as integers or floating-point numbers of any precision
+(e.g., `Vcmax25 = 100`): they are all converted to a common floating-point type
+(`Float64` unless all of them have a lower precision).
 
 # Examples
 
@@ -114,6 +114,8 @@ Base.@kwdef mutable struct C4{T <: Real} <: C4Type
     a1::T = 0.9 # Empirical parameter in gs formula
     b1::T = 0.15e-3 # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C4(args...) = C4{parameter_type(args...)}(args...)
 
 """
     C4Q(; Sco25 = 2590.0, E_Sco = -24.46e3J/mol, Kmc25 = 650.0μmol/mol, E_Kmc = 79.43e3J/mol,
@@ -168,7 +170,8 @@ The fields listed above are part of the public API. Read a parameter with dot
 notation (`p.Vcmax25`) and, since `C4Q` is mutable, modify it in place with a value of
 the right dimension (e.g., `p.Vcmax25 = 100.0μmol/m^2/s`; a value with the wrong
 dimension throws a `Unitful.DimensionError`). As for [`C4`](@ref), the numerical
-values of all the parameters must have the same floating-point type.
+values may be integers or floating-point numbers, and are converted to a common
+floating-point type.
 
 # Examples
 
@@ -223,6 +226,8 @@ Base.@kwdef mutable struct C4Q{T <: Real} <: C4Type
     a1::T = 0.9 # Empirical parameter in gs formula
     b1::Quantity{T, dimension(1 / Pa)} = 0.15e-3 / Pa # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C4Q(args...) = C4Q{parameter_type(args...)}(args...)
 
 function photosynthesis(p::C4;
     PAR = 1000.0,

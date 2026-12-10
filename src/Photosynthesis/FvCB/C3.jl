@@ -62,10 +62,9 @@ Table 2 of Yin & Struik, 2009) and is stored in the field with the same name.
 
 The fields listed above are part of the public API. Read a parameter with dot
 notation (`p.Vcmax25`) and, since `C3` is mutable, modify it in place (e.g.,
-`p.Vcmax25 = 100.0`). All the parameters (except `simpleJ`, which is a `Bool`) are
-stored with the same floating-point type, so they must be given as floating-point
-numbers in the constructor (`Vcmax25 = 100.0` rather than `Vcmax25 = 100`), or a
-`MethodError` is thrown.
+`p.Vcmax25 = 100.0`). Parameters (except `simpleJ`, which is a `Bool`) may be given as integers or floating-point numbers of any precision
+(e.g., `Vcmax25 = 100`): they are all converted to a common floating-point type
+(`Float64` unless all of them have a lower precision).
 
 # Examples
 
@@ -131,6 +130,8 @@ Base.@kwdef mutable struct C3{T <: Real} <: C3Type
     a1::T = 0.85 # Empirical parameter in gs formula
     b1::T = 0.14e-3 # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C3(args...) = C3{parameter_type(args...)}(args...)
 
 """
     C3Q(; Sco25 = 2800.0, E_Sco = -24.46e3J/mol, Kmc25 = 270.0μmol/mol, E_Kmc = 80.99e3J/mol,
@@ -190,7 +191,8 @@ The fields listed above are part of the public API. Read a parameter with dot
 notation (`p.Vcmax25`) and, since `C3Q` is mutable, modify it in place with a value of
 the right dimension (e.g., `p.Vcmax25 = 100.0μmol/m^2/s`; a value with the wrong
 dimension throws a `Unitful.DimensionError`). As for [`C3`](@ref), the numerical
-values of all the parameters must have the same floating-point type.
+values may be integers or floating-point numbers, and are converted to a common
+floating-point type.
 
 # Examples
 
@@ -252,6 +254,8 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
     a1::T = 0.85 # Empirical parameter in gs formula
     b1::Quantity{T, dimension(1 / Pa)} = 0.14e-3 / Pa # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C3Q(args...) = C3Q{parameter_type(args...)}(args...)
 
 """
     photosynthesis(par::C3; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf, gsw = nothing)

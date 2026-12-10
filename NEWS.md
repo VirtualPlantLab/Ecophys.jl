@@ -12,6 +12,10 @@ Documentation of the data types (#7).
 
 - `gb` returns a `NamedTuple` with fields `gbh`, `gbw` and `gbc` instead of a `Tuple`. Code that destructures or indexes the result is not affected.
 
+- Models can be created with integers and mixed numerical types, which are converted to a common floating-point type (`Float64` unless all the parameters have a lower precision). For example, `C3(Vcmax25 = 100)`, `gbAngle(ang = 30)` or `C3Q(Vcmax25 = 100u"μmol/m^2/s")` used to throw a `MethodError`, and `simplegb(d = 1)` stored the length as an integer. This applies to `C3`, `C3Q`, `C4`, `C4Q`, `simplegb`, `simplegbQ`, `gbAngle`, `gbAngleQ`, `SimpleOptical` and `OrganQ` (`Organ` already converted its parameters to `Float64`).
+
+- With units, `energybalance` returns the residual of the energy balance in W/m^2, whatever the units of the inputs (it was shown in SI base units, kg s^-3).
+
 - The parameters of `gbAngle` and `gbAngleQ` are documented with the equations that use them (they referred to documentation that did not exist, and the comments of two groups of parameters were swapped). Fix the documented signature of `C4Q` (it was shown as `C4`) and the description of `fpseudo` in `C4` and `C4Q`.
 
 # Ecophys 0.1.5 (2026-12-10)

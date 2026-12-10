@@ -59,6 +59,21 @@ to_kelvin(T::Quantity) = uconvert(K, T)
 to_kelvin(T) = T
 
 ###############################################################################
+############################ Model constructors ###############################
+###############################################################################
+
+# Floating-point type shared by the parameters of a model, calculated from the
+# numerical values of all the parameters given to the constructor (Bool flags are
+# ignored). This allows creating models with integers (e.g., `Vcmax25 = 100`) or a
+# mix of numerical types, which are converted to this type. Arguments of other types
+# are left for the default constructor to reject with its usual error
+parameter_type(args...) = float(promote_type(map(numeric_type, args)...))
+numeric_type(::Bool) = Union{}
+numeric_type(x::Real) = typeof(x)
+numeric_type(x::Quantity) = typeof(ustrip(x))
+numeric_type(x) = Union{}
+
+###############################################################################
 ########################### Temperature responses #############################
 ###############################################################################
 
