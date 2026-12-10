@@ -10,19 +10,29 @@ abstract type Optical end
 """
     SimpleOptical(; αPAR = 0.85, αNIR = 0.20, ϵ = 0.95)
 
-Simple optical properties of a leaf.
+Simple optical properties of a leaf, used by [`energybalance`](@ref) and
+[`solve_energy_balance`](@ref). The same object is used with and without units, as
+all the properties are dimensionless.
 
-# Arguments
+# Fields
 
 - `αPAR`: Absorption coefficient of PAR
 - `αNIR`: Absorption coefficient of NIR
 - `ϵ`: Emissivity for thermal radiation
+
+The fields are part of the public API and can be read with dot notation (e.g.,
+`p.αPAR`). `SimpleOptical` is immutable: to change a property, create a new object
+(e.g., `SimpleOptical(αPAR = 0.8)`). The properties may be given as integers or
+floating-point numbers of any precision, and are converted to a common floating-point
+type.
 """
 Base.@kwdef struct SimpleOptical{T <: Real} <: Optical
     αPAR::T = 0.85
     αNIR::T = 0.20
     ϵ::T = 0.95
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+SimpleOptical(args...) = SimpleOptical{parameter_type(args...)}(args...)
 
 """
     energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2; gsw = nothing)
@@ -35,9 +45,10 @@ zero (see [`solve_energy_balance`](@ref)).
 # Arguments
 
 - `Tleaf`: Leaf temperature (K)
-- `pgb`: Boundary layer conductance model
-- `pAgs`: Photosynthesis and stomatal conductance model
-- `pEb`: Optical properties of the leaf
+- `pgb`: Boundary layer conductance model (see [`gb`](@ref))
+- `pAgs`: Photosynthesis and stomatal conductance model ([`C3`](@ref), [`C3Q`](@ref),
+          [`C4`](@ref) or [`C4Q`](@ref))
+- `pEb`: Optical properties of the leaf ([`SimpleOptical`](@ref))
 - `PAR`: Photosynthetically active radiation (umol/m2/s)
 - `NIR`: Near-infrared radiation (W/m2)
 - `ws`: Wind speed (m/s)
@@ -58,6 +69,11 @@ temperatures may be given in any temperature unit (e.g., °C).
 Transpiration is driven by the leaf-to-air vapour pressure deficit, that is, the
 difference between the vapour pressure at saturation at leaf temperature and the
 vapour pressure of the air (`RH` at `Tair`).
+
+# Returns
+
+The residual of the energy balance (W/m^2): a plain number without units, or a
+`Quantity` in W/m^2 with units (whatever the units of the inputs).
 """
 function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2;
     gsw = nothing)
@@ -86,8 +102,14 @@ function energybalance(Tleaf, pgb, pAgs, pEb, PAR, NIR, ws, RH, Tair, Ca, P, O2;
     Rb = thermal(Tair, pEb) - thermal(Tleaf, pEb)
     # Residue of energy balance
     res = Q + Rb - H - LE
-    res
+    flux_in_W(res)
 end
+
+# With units, express an energy flux in W/m^2 (otherwise the units would depend on the
+# inputs and be shown in SI base units, kg s^-3). Without units, the number is
+# returned unchanged.
+flux_in_W(res::Quantity) = uconvert(W / m^2, res)
+flux_in_W(res) = res
 
 # Stomatal conductance to water vapour: calculated by the photosynthesis and stomatal
 # conductance model or supplied by the user
@@ -134,9 +156,11 @@ temperature is searched within ±20 K of air temperature.
 
 # Arguments
 
-- `Ags`: Photosynthesis and stomatal conductance model
-- `gb`: Boundary layer conductance model
-- `opt`: Optical properties of the leaf
+- `Ags`: Photosynthesis and stomatal conductance model ([`C3`](@ref), [`C3Q`](@ref),
+         [`C4`](@ref) or [`C4Q`](@ref))
+- `gb`: Boundary layer conductance model ([`simplegb`](@ref), [`simplegbQ`](@ref),
+        [`gbAngle`](@ref) or [`gbAngleQ`](@ref))
+- `opt`: Optical properties of the leaf ([`SimpleOptical`](@ref))
 - `PAR`: Photosynthetically active radiation (umol/m2/s)
 - `NIR`: Near-infrared radiation (W/m2)
 - `ws`: Wind speed (m/s)
@@ -173,9 +197,11 @@ temperature (see [`photosynthesis`](@ref)). `gsw` must be positive.
 
 # Returns
 
-A named tuple with leaf temperature (`Tleaf`, K), CO2 assimilation (`A`,
-μmol/m^2/s; net or gross depending on the argument `net`) and transpiration
-(`Tr`, mol/m^2/s).
+A `NamedTuple` with fields `Tleaf` (leaf temperature, K), `A` (CO2 assimilation,
+μmol/m^2/s; net or gross depending on the argument `net`) and `Tr` (transpiration,
+mol/m^2/s). They are plain numbers for `C3` and `C4`, and `Quantity` objects in the
+units given above for `C3Q` and `C4Q`. Access them by name (`out.Tleaf`) or by
+destructuring (`Tleaf, A, Tr = solve_energy_balance(...)`).
 
 # Examples
 
@@ -283,8 +309,12 @@ temperature and the vapour pressure of the air (`RH` at `Tair`). It is negative
 
 Inputs may be either `Real` or `Quantity` types from Unitful.jl (i.e., with
 physical units). If `Quantity` types are used, temperatures may be given in any
-temperature unit (e.g., °C) and the result is always returned in mol/m^2/s,
-independently of the units used for the inputs.
+temperature unit (e.g., °C).
+
+# Returns
+
+The transpiration rate (mol/m^2/s): a plain number without units, or a `Quantity` in
+mol/m^2/s with units (whatever the units of the inputs).
 """
 function transpiration(; gsw = 0.1, gbw = 1.0, Tleaf = 300.0, Tair = 298.0, P = 101e3,
     RH = 0.75)

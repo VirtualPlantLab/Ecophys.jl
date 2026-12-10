@@ -7,7 +7,7 @@ abstract type FvCB <: Ags end
 abstract type C3Type <: FvCB end
 
 """
-    C3(Sco25 = 2800.0, E_Sco = -24.46e3, Kmc25 = 270.0, E_Kmc = 80.99e3,
+    C3(; Sco25 = 2800.0, E_Sco = -24.46e3, Kmc25 = 270.0, E_Kmc = 80.99e3,
         Kmo25 = 165.0e3, E_Kmo = 23.72e3, Vcmax25 = 120.0, E_Vcmax = 65.33e3,
         simpleJ = false, k2ll = 0.35, theta = 0.7, Phi2 = 0.82, sigma2 = 0.5,
         beta = 0.85, fcyc = 0.1,
@@ -16,9 +16,14 @@ abstract type C3Type <: FvCB end
         S_TPU = 650.0, Rd25 = 1.2, E_Rd = 46.39e3, gm25 = 0.4, E_gm = 49.6e3,
         D_gm = 437.4e3, S_gm = 1400.0, gso = 0.01, a1 = 0.85, b1 = 0.14e-3)
 
-Data structure to store all the parameters for the C3 photosynthesis model.
+Parameters of the C3 model of photosynthesis and stomatal conductance (Yin & Struik,
+2009), used by [`photosynthesis`](@ref) and [`solve_energy_balance`](@ref). See
+[`C3Q`](@ref) for the same model with physical units.
 
-# Arguments
+Each parameter is a keyword argument of the constructor (the defaults correspond to
+Table 2 of Yin & Struik, 2009) and is stored in the field with the same name.
+
+# Fields
 - `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
@@ -52,6 +57,34 @@ Data structure to store all the parameters for the C3 photosynthesis model.
 - `gso`: Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s)
 - `a1`: Empirical parameter in gs formula
 - `b1`: Empirical parameter in gs formula (1/Pa)
+
+# Accessing and modifying parameters
+
+The fields listed above are part of the public API. Read a parameter with dot
+notation (`p.Vcmax25`) and, since `C3` is mutable, modify it in place (e.g.,
+`p.Vcmax25 = 100.0`). Parameters (except `simpleJ`, which is a `Bool`) may be given as integers or floating-point numbers of any precision
+(e.g., `Vcmax25 = 100`): they are all converted to a common floating-point type
+(`Float64` unless all of them have a lower precision).
+
+# Examples
+
+```jldoctest
+julia> p = C3(Vcmax25 = 100.0);
+
+julia> p.Vcmax25
+100.0
+
+julia> p.Vcmax25 = 150.0;
+
+julia> photosynthesis(p, PAR = 1500.0).A > photosynthesis(C3(Vcmax25 = 100.0), PAR = 1500.0).A
+true
+```
+
+# References
+
+Yin, X., & Struik, P. C. (2009). C3 and C4 photosynthesis models: An overview from
+the perspective of crop modelling. NJAS - Wageningen Journal of Life Sciences, 57(1),
+27-38. https://doi.org/10.1016/j.njas.2009.07.001
 """
 Base.@kwdef mutable struct C3{T <: Real} <: C3Type
     # Rubisco CO2/O2 specificity
@@ -97,9 +130,11 @@ Base.@kwdef mutable struct C3{T <: Real} <: C3Type
     a1::T = 0.85 # Empirical parameter in gs formula
     b1::T = 0.14e-3 # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C3(args...) = C3{parameter_type(args...)}(args...)
 
 """
-    C3Q(Sco25 = 2800.0, E_Sco = -24.46e3J/mol, Kmc25 = 270.0μmol/mol, E_Kmc = 80.99e3J/mol,
+    C3Q(; Sco25 = 2800.0, E_Sco = -24.46e3J/mol, Kmc25 = 270.0μmol/mol, E_Kmc = 80.99e3J/mol,
          Kmo25 = 165.0e3μmol/mol, E_Kmo = 23.72e3J/mol, Vcmax25 = 120.0μmol/m^2/s, E_Vcmax = 65.33e3J/mol,
          simpleJ = false, k2ll = 0.35, theta = 0.7, Phi2 = 0.82, sigma2 = 0.5, beta = 0.85, fcyc = 0.1, fpseudo = 0.05,
          Jmax25 = 230.0μmol/m^2/s, E_Jmax = 30.0e3J/mol, D_Jmax = 200.0e3J/mol, S_Jmax = 650.0J/mol/K,
@@ -107,10 +142,15 @@ end
          Rd25 = 1.2μmol/m^2/s, E_Rd = 46.39e3J/mol, gm25 = 0.4mol/m^2/s, E_gm = 49.6e3J/mol,
          D_gm = 437.4e3J/mol, S_gm = 1400.0J/mol/K, gso = 0.01mol/m^2/s, a1 = 0.85, b1 = 0.14e-3/Pa)
 
-Data structure to store all the parameters for the C3 photosynthesis model using
-`Quantity` objects from Unitful.jl.
+Parameters of the C3 model of photosynthesis and stomatal conductance (Yin & Struik,
+2009) as `Quantity` objects from Unitful.jl, used by [`photosynthesis`](@ref) and
+[`solve_energy_balance`](@ref). Same as [`C3`](@ref), but the parameters with physical
+dimensions are stored with units. They may be given in any unit of the right dimension
+(e.g., `Vcmax25 = 0.1mmol/m^2/s` or `E_Vcmax = 65.33kJ/mol`) and are stored in the
+units given. Dimensionless parameters (`Sco25`, `k2ll`, `theta`, `Phi2`, `sigma2`,
+`beta`, `fcyc`, `fpseudo` and `a1`) are plain numbers.
 
-# Arguments
+# Fields
 - `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
@@ -144,6 +184,31 @@ Data structure to store all the parameters for the C3 photosynthesis model using
 - `gso`: Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s)
 - `a1`: Empirical parameter in gs formula
 - `b1`: Empirical parameter in gs formula (1/Pa)
+
+# Accessing and modifying parameters
+
+The fields listed above are part of the public API. Read a parameter with dot
+notation (`p.Vcmax25`) and, since `C3Q` is mutable, modify it in place with a value of
+the right dimension (e.g., `p.Vcmax25 = 100.0μmol/m^2/s`; a value with the wrong
+dimension throws a `Unitful.DimensionError`). As for [`C3`](@ref), the numerical
+values may be integers or floating-point numbers, and are converted to a common
+floating-point type.
+
+# Examples
+
+```jldoctest
+julia> using Unitful
+
+julia> p = C3Q(Vcmax25 = 100.0u"μmol/m^2/s");
+
+julia> p.Vcmax25
+100.0 μmol m^-2 s^-1
+
+julia> p.Vcmax25 = 0.15u"mmol/m^2/s";
+
+julia> photosynthesis(p, PAR = 1500.0u"μmol/m^2/s").A > 0.0u"μmol/m^2/s"
+true
+```
 """
 Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
     # Rubisco CO2/O2 specificity
@@ -160,7 +225,7 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
     E_Vcmax::Quantity{T, dimension(J / mol)} = 65.33e3J / mol # Activation energy of Vcmax (J/mol)
     # Electron transport
     simpleJ::Bool = false # Use k2ll rather than calculating from other parameters
-    k2ll::T = 0.35 # Low-light use efficient for electron transport (only when simpleJ = true)
+    k2ll::T = 0.35 # Low-light use efficiency for electron transport (only when simpleJ = true)
     theta::T = 0.7 # Curvature parameter
     Phi2::T = 0.82 # Low-light PSII quantum yield
     sigma2::T = 0.5 # Partitioning of excitation between PSII and PSI
@@ -189,6 +254,8 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
     a1::T = 0.85 # Empirical parameter in gs formula
     b1::Quantity{T, dimension(1 / Pa)} = 0.14e-3 / Pa # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C3Q(args...) = C3Q{parameter_type(args...)}(args...)
 
 """
     photosynthesis(par::C3; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf, gsw = nothing)
@@ -222,6 +289,13 @@ For the unitful models (`C3Q` and `C4Q`), inputs and parameters may be given in
 any unit of the right dimension (e.g., `Tleaf` in °C, `O2` in mmol/mol, `gsw` in
 mmol/m^2/s or activation energies in kJ/mol). The outputs are always returned in
 μmol/m^2/s (CO2 assimilation) and mol/m^2/s (stomatal conductance).
+
+# Returns
+
+A `NamedTuple` with fields `A` (net or gross CO2 assimilation, μmol/m^2/s) and `gs`
+(stomatal conductance to CO2, mol/m^2/s). Both are plain numbers for `C3` and `C4`,
+and `Quantity` objects for `C3Q` and `C4Q`.
+Access them by name (`out.A`) or by destructuring (`A, gs = photosynthesis(...)`).
 
 # Examples
 

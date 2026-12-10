@@ -42,6 +42,11 @@ let
     @test gbw_f ≈ gbh_f / 0.93
     @test gbc_f ≈ gbw_f / 1.37
     @test gbc_f < gbw_f
+    # The conductances are returned as a NamedTuple (#7), in the same order as before
+    out_f = PH.gb(gb_f, ws_f, Tl_f, Ta_f, P_f)
+    @test out_f isa NamedTuple{(:gbh, :gbw, :gbc)}
+    @test out_f.gbh == gbh_f && out_f.gbw == gbw_f && out_f.gbc == gbc_f
+    @test Tuple(out_f) == (gbh_f, gbw_f, gbc_f)
 
     # Conductance increases with wind speed and leaf-air temperature difference
     @test PH.gb(gb_f, 2ws_f, Tl_f, Ta_f, P_f)[1] > gbh_f
@@ -57,6 +62,7 @@ let
     @test gbh_q ≈ gbh_f * mol / m^2 / s
     @test gbw_q ≈ gbw_f * mol / m^2 / s
     @test gbc_q ≈ gbc_f * mol / m^2 / s
+    @test PH.gb(gb_q, ws_q, Tl_q, Ta_q, P_q) isa NamedTuple{(:gbh, :gbw, :gbc)}
 
     # Novel boundary layer conductance model - no units (horizontal leaf with
     # aspect ratio of 1 is the same as the classic model)

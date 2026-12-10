@@ -13,10 +13,11 @@ const ThermalTime = u"K*d"
     Organ(; f = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06], te = 100.0, tm = 50.0,
           tb = 10.0, wmax = 0.1, tt = 20.0)
 
-Data structure to store all parameters for the growth model of a plant organ.
-See [`compute_potential_GR`](@ref) for the model that uses these parameters.
+Parameters of the growth model of a plant organ, used by
+[`compute_potential_GR`](@ref) (thermal times and weight) and [`compute_ASRQ`](@ref)
+(`f`). See [`OrganQ`](@ref) for the same parameters with physical units.
 
-# Arguments
+# Fields
 - `f`: fraction of dry matter allocated to different carbon pools of newly formed material, [carbohydrates, proteins, lipids, lignin, organic acids, minerals]
 - `te`: thermal time at which growth ends, [°C d]
 - `tm`: thermal time at which growth rate is maximum, [°C d]
@@ -25,6 +26,21 @@ See [`compute_potential_GR`](@ref) for the model that uses these parameters.
 - `tt`: current thermal time, [°C d]
 
 The parameters must satisfy `tb ≤ tm < te`.
+
+# Accessing and modifying parameters
+
+The fields listed above are part of the public API. Read a parameter with dot
+notation (`p.wmax`) and, since `Organ` is mutable, modify it in place. This is how the
+current thermal time is updated during a simulation:
+
+```jldoctest
+julia> organ = Organ(tt = 20.0);
+
+julia> organ.tt += 10.0;
+
+julia> organ.tt
+30.0
+```
 """
 Base.@kwdef mutable struct Organ <: OrganType
     f::Vector{Float64} = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06] # Fractions of dry matter allocated to different carbon pools of newly formed material
@@ -46,7 +62,7 @@ is expressed in K d by default, which is equivalent to °C d (Unitful.jl does no
 allow multiplying °C by a time). Any other units of the right dimensions may be
 used (e.g., `2400.0u"K*hr"` or `100.0u"mg"`).
 
-# Arguments
+# Fields
 - `f`: fraction of dry matter allocated to different carbon pools of newly formed material, [carbohydrates, proteins, lipids, lignin, organic acids, minerals]
 - `te`: thermal time at which growth ends
 - `tm`: thermal time at which growth rate is maximum
@@ -55,6 +71,15 @@ used (e.g., `2400.0u"K*hr"` or `100.0u"mg"`).
 - `tt`: current thermal time
 
 The parameters must satisfy `tb ≤ tm < te`.
+
+# Accessing and modifying parameters
+
+The fields listed above are part of the public API. Read a parameter with dot
+notation (`p.wmax`) and, since `OrganQ` is mutable, modify it in place with a value
+of the right dimension (e.g., `p.tt += 10.0u"K*d"`; a value with the wrong dimension
+throws a `Unitful.DimensionError`). The numerical values may be integers or
+floating-point numbers (e.g., `tt = 30u"K*d"`), and are converted to a common
+floating-point type.
 """
 Base.@kwdef mutable struct OrganQ{T <: Real} <: OrganType
     f::Vector{T} = [0.53, 0.25, 0.05, 0.05, 0.06, 0.06] # Fractions of dry matter allocated to different carbon pools of newly formed material
@@ -63,6 +88,11 @@ Base.@kwdef mutable struct OrganQ{T <: Real} <: OrganType
     tb::Quantity{T, dimension(ThermalTime)} = 10.0ThermalTime # Thermal time at which growth begins
     wmax::Quantity{T, dimension(g)} = 0.1g # Maximum organ weight
     tt::Quantity{T, dimension(ThermalTime)} = 20.0ThermalTime # Current thermal time
+end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+function OrganQ(f, args...)
+    T = float(promote_type(eltype(f), map(x -> typeof(ustrip(x)), args)...))
+    OrganQ{T}(f, args...)
 end
 
 """
@@ -93,9 +123,10 @@ The parameters must satisfy `tb ≤ tm < te`, otherwise an `ArgumentError` is
 thrown.
 
 # Returns
-The potential growth rate per unit of thermal time, in g/(°C d) for the version
-without units (or the units of `wmax` divided by the units of thermal time) and
-in g/(K d) for `OrganQ` (equivalent to g/(°C d)).
+The potential growth rate per unit of thermal time: a plain number in g/(°C d) for
+the version without units (or the units of `wmax` divided by the units of thermal
+time) and for `Organ`, and a `Quantity` in g/(K d) for `OrganQ` (equivalent to
+g/(°C d)).
 
 # Examples
 ```julia

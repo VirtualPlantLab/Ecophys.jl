@@ -4,18 +4,21 @@
 
 abstract type C4Type <: FvCB end
 
-# Data structure to store all the C4 parameters without units
-
 """
-    C4(Sco25 = 2590.0, E_Sco = -24.46e3, Kmc25 = 650.0, E_Kmc = 79.43e3, Kmo25 = 450e3,
+    C4(; Sco25 = 2590.0, E_Sco = -24.46e3, Kmc25 = 650.0, E_Kmc = 79.43e3, Kmo25 = 450e3,
        E_Kmo = 36380.0, Vcmax25 = 120.0, E_Vcmax = 65.33e3, theta = 0.7, Phi2 = 0.83, sigma2 = 0.5,
        beta = 0.85, fQ = 1.0, fpseudo = 0.1, h = 4.0, Jmax25 = 230.0, E_Jmax = 48e3, D_Jmax = 200e3,
        S_Jmax = 630.0, x = 0.4, alpha = 0.1, kp25 = 0.7, E_kp = 46.39e3, gbs = 0.003, Rd25 = 1.2,
        E_Rd = 46.39e3, gso = 0.01, a1 = 0.9, b1 = 0.15e-3)
 
-Data structure to store all the parameters for the C4 photosynthesis model.
+Parameters of the C4 model of photosynthesis and stomatal conductance (Yin & Struik,
+2009), used by [`photosynthesis`](@ref) and [`solve_energy_balance`](@ref). See
+[`C4Q`](@ref) for the same model with physical units.
 
-# Arguments
+Each parameter is a keyword argument of the constructor (the defaults correspond to
+Table 2 of Yin & Struik, 2009) and is stored in the field with the same name.
+
+# Fields
 - `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
@@ -29,7 +32,7 @@ Data structure to store all the parameters for the C4 photosynthesis model.
 - `sigma2`: Partitioning of excitation between PSII and PSI
 - `beta`: Leaf absorptance of PAR
 - `fQ`: Fraction of electrons at reduced plastoquinone that follow the Q-cycle
-- `fpseudo`: Fraction of electrons at PSI that follow cyclic transport around PSI
+- `fpseudo`: Fraction of electrons at PSI that are used by alternative electron sinks
 - `h`: Number of protons required to produce one ATP
 - `Jmax25`: Maximum rate of electron transport (μmol/m2/s)
 - `E_Jmax`: Activation energy Jmax (J/mol)
@@ -40,11 +43,39 @@ Data structure to store all the parameters for the C4 photosynthesis model.
 - `kp25`: Initial carboxylation efficiency of the PEP carboxylase (mol/m2/s)
 - `E_kp`: Activation energy of kp (J/mol)
 - `gbs`: Bundle sheath conductance (mol/m^2/s)
-- `Rd25:`: Respiration rate at 25 C (μmol/m2/s)
+- `Rd25`: Respiration rate at 25 C (μmol/m2/s)
 - `E_Rd`: Activation energy of Rd (J/mol)
 - `gso`: Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s)
 - `a1`: Empirical parameter in gs formula
 - `b1`: Empirical parameter in gs formula (1/Pa)
+
+# Accessing and modifying parameters
+
+The fields listed above are part of the public API. Read a parameter with dot
+notation (`p.Vcmax25`) and, since `C4` is mutable, modify it in place (e.g.,
+`p.Vcmax25 = 100.0`). Parameters may be given as integers or floating-point numbers of any precision
+(e.g., `Vcmax25 = 100`): they are all converted to a common floating-point type
+(`Float64` unless all of them have a lower precision).
+
+# Examples
+
+```jldoctest
+julia> p = C4(Vcmax25 = 100.0);
+
+julia> p.Vcmax25
+100.0
+
+julia> p.gbs = 0.002;
+
+julia> photosynthesis(p, PAR = 1500.0).A > 0
+true
+```
+
+# References
+
+Yin, X., & Struik, P. C. (2009). C3 and C4 photosynthesis models: An overview from
+the perspective of crop modelling. NJAS - Wageningen Journal of Life Sciences, 57(1),
+27-38. https://doi.org/10.1016/j.njas.2009.07.001
 """
 Base.@kwdef mutable struct C4{T <: Real} <: C4Type
     # Rubisco
@@ -83,19 +114,26 @@ Base.@kwdef mutable struct C4{T <: Real} <: C4Type
     a1::T = 0.9 # Empirical parameter in gs formula
     b1::T = 0.15e-3 # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C4(args...) = C4{parameter_type(args...)}(args...)
 
 """
-    C4(Sco25 = 2590.0, E_Sco = -24.46e3J/mol, Kmc25 = 650.0μmol/mol, E_Kmc = 79.43e3J/mol,
+    C4Q(; Sco25 = 2590.0, E_Sco = -24.46e3J/mol, Kmc25 = 650.0μmol/mol, E_Kmc = 79.43e3J/mol,
        Kmo25 = 450e3μmol/mol, E_Kmo = 36380.0J/mol, Vcmax25 = 120.0μmol/m^2/s, E_Vcmax = 65.33e3J/mol,
        theta = 0.7, Phi2 = 0.83, sigma2 = 0.5, beta = 0.85, fQ = 1.0, fpseudo = 0.1, h = 4.0,
        Jmax25 = 230.0μmol/m^2/s, E_Jmax = 48e3J/mol, D_Jmax = 200e3J/mol, S_Jmax = 630.0J/mol/K,
        x = 0.4, alpha = 0.1, kp25 = 0.7mol/m^2/s, E_kp = 46.39e3J/mol, gbs = 0.003mol/m^2/s,
        Rd25 = 1.2μmol/m^2/s, E_Rd = 46.39e3J/mol, gso = 0.01mol/m^2/s, a1 = 0.9, b1 = 0.15e-3/Pa)
 
-Data structure to store all the parameters for the C4 photosynthesis model using
-`Quantity` objects from Unitful.jl.
+Parameters of the C4 model of photosynthesis and stomatal conductance (Yin & Struik,
+2009) as `Quantity` objects from Unitful.jl, used by [`photosynthesis`](@ref) and
+[`solve_energy_balance`](@ref). Same as [`C4`](@ref), but the parameters with physical
+dimensions are stored with units. They may be given in any unit of the right dimension
+(e.g., `Vcmax25 = 0.1mmol/m^2/s` or `E_Vcmax = 65.33kJ/mol`) and are stored in the
+units given. Dimensionless parameters (`Sco25`, `theta`, `Phi2`, `sigma2`, `beta`,
+`fQ`, `fpseudo`, `h`, `x`, `alpha` and `a1`) are plain numbers.
 
-# Arguments
+# Fields
 - `Sco25`: Sc/o parameter at 25 °C (dimensionless)
 - `E_Sco`: Apparent activation energy of Sc/o (J/mol)
 - `Kmc25`: Km for CO2 at 25 C (μmol/mol)
@@ -109,7 +147,7 @@ Data structure to store all the parameters for the C4 photosynthesis model using
 - `sigma2`: Partitioning of excitation between PSII and PSI
 - `beta`: Leaf absorptance of PAR
 - `fQ`: Fraction of electrons at reduced plastoquinone that follow the Q-cycle
-- `fpseudo`: Fraction of electrons at PSI that follow cyclic transport around PSI
+- `fpseudo`: Fraction of electrons at PSI that are used by alternative electron sinks
 - `h`: Number of protons required to produce one ATP
 - `Jmax25`: Maximum rate of electron transport (μmol/m2/s)
 - `E_Jmax`: Activation energy Jmax (J/mol)
@@ -120,11 +158,36 @@ Data structure to store all the parameters for the C4 photosynthesis model using
 - `kp25`: Initial carboxylation efficiency of the PEP carboxylase (mol/m2/s)
 - `E_kp`: Activation energy of kp (J/mol)
 - `gbs`: Bundle sheath conductance (mol/m^2/s)
-- `Rd25:`: Respiration rate at 25 C (μmol/m2/s)
+- `Rd25`: Respiration rate at 25 C (μmol/m2/s)
 - `E_Rd`: Activation energy of Rd (J/mol)
 - `gso`: Minimum stomatal conductance to fluxes of CO2 in darkness (mol/m2/s)
 - `a1`: Empirical parameter in gs formula
 - `b1`: Empirical parameter in gs formula (1/Pa)
+
+# Accessing and modifying parameters
+
+The fields listed above are part of the public API. Read a parameter with dot
+notation (`p.Vcmax25`) and, since `C4Q` is mutable, modify it in place with a value of
+the right dimension (e.g., `p.Vcmax25 = 100.0μmol/m^2/s`; a value with the wrong
+dimension throws a `Unitful.DimensionError`). As for [`C4`](@ref), the numerical
+values may be integers or floating-point numbers, and are converted to a common
+floating-point type.
+
+# Examples
+
+```jldoctest
+julia> using Unitful
+
+julia> p = C4Q(Vcmax25 = 100.0u"μmol/m^2/s");
+
+julia> p.Vcmax25
+100.0 μmol m^-2 s^-1
+
+julia> p.gbs = 2.0u"mmol/m^2/s";
+
+julia> photosynthesis(p, PAR = 1500.0u"μmol/m^2/s").A > 0.0u"μmol/m^2/s"
+true
+```
 """
 Base.@kwdef mutable struct C4Q{T <: Real} <: C4Type
     # Rubisco
@@ -163,6 +226,8 @@ Base.@kwdef mutable struct C4Q{T <: Real} <: C4Type
     a1::T = 0.9 # Empirical parameter in gs formula
     b1::Quantity{T, dimension(1 / Pa)} = 0.15e-3 / Pa # Empirical parameter in gs formula (1/Pa)
 end
+# Accept integers and mixed numerical types (converted to a common floating-point type)
+C4Q(args...) = C4Q{parameter_type(args...)}(args...)
 
 function photosynthesis(p::C4;
     PAR = 1000.0,

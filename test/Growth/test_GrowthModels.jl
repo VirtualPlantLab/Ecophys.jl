@@ -129,5 +129,12 @@ let
         # Parameters must have the right dimensions
         @test_throws Exception OrganQ(te = 100.0u"d")
         @test_throws Exception OrganQ(wmax = 0.1u"m")
+        # Integers and mixed numerical types are converted to Float64 (#7)
+        organ_int = OrganQ(tt = 35u"K*d", wmax = 1u"g", f = [1, 0, 0, 0, 0, 0])
+        @test organ_int isa OrganQ{Float64}
+        @test organ_int.tt === 35.0u"K*d"
+        @test organ_int.f == [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        @test pGR(organ_int) ≈ pGR(OrganQ(tt = 35.0u"K*d", wmax = 1.0u"g"))
+        @test Organ(tt = 35, wmax = 1).tt === 35.0
     end
 end
