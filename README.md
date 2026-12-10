@@ -81,6 +81,23 @@ A_c3, gs_c3  = photosynthesis(c3Q, PAR = 100.0μmol/m^2/s, Tleaf = 20.0°C)
 
 Without units, the leaf temperature must be given in K (e.g., `Tleaf = 293.15`).
 
+### Known stomatal conductance
+
+By default, stomatal conductance is calculated with the stomatal conductance model
+that is part of the photosynthesis model. Alternatively, the stomatal conductance to
+water vapour may be given with the keyword argument `gsw` (in mol/m^2/s, e.g., when
+it was measured or reduced by water stress). CO2 assimilation is then calculated for
+that conductance, and the parameters of the stomatal conductance model (`gso`, `a1`
+and `b1`) are ignored:
+
+```julia
+A_c3, gs_c3  = photosynthesis(c3, PAR = 1500.0, Tleaf = 300.0, gsw = 0.2)
+A_c4, gs_c4  = photosynthesis(c4Q, PAR = 1500.0μmol/m^2/s, gsw = 150.0mmol/m^2/s)
+```
+
+The stomatal conductance returned is still the conductance to CO2 (i.e., `gsw/1.6`).
+`gsw` must be positive.
+
 ## Leaf Energy Balance
 
 Ecophys may also compute the leaf energy balance to couple photosynthesis,
@@ -128,6 +145,16 @@ always returned in K):
 ```julia
 Tleaf, A, Tr = solve_energy_balance(c3; gb = gb_simple, opt = opt, PAR = 100.0, ws = 5.0, Tair = 293.15)
 TleafQ, AQ, TrQ = solve_energy_balance(c3Q; gb = gb_angleQ, opt = opt, PAR = 100.0μmol/m^2/s, ws = 5.0m/s, Tair = 20.0°C)
+```
+
+The keyword argument `gsw` is also accepted by `solve_energy_balance()`. Leaf
+temperature and transpiration are then calculated with the given stomatal
+conductance, and CO2 assimilation at the resulting leaf temperature. This allows
+calculating the effect of water stress on leaf temperature and photosynthesis (as
+in Supplementary Material S3 of Yin & Struik, 2017):
+
+```julia
+Tleaf, A, Tr = solve_energy_balance(c3; gb = gb_simple, opt = opt, PAR = 1500.0, ws = 5.0, Tair = 298.15, gsw = 0.05)
 ```
 
 Use `verbose = true` to print the progress of the algorithm that searches for

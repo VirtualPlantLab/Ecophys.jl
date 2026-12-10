@@ -102,6 +102,28 @@ function VPD(T, RH)
     es(T) * (1.0 - RH)
 end
 
+# Leaf-to-air VPD: difference between the vapour pressure inside the leaf (saturated
+# at leaf temperature) and the vapour pressure of the air (relative humidity RH at
+# air temperature). It is negative when the leaf is colder than the dew point of the air
+function VPD(Tleaf, Tair, RH)
+    es(Tleaf) - RH * es(Tair)
+end
+
+###############################################################################
+######################### User-supplied conductance ###########################
+###############################################################################
+
+# Stomatal conductance to CO2 from the conductance to water vapour supplied by the
+# user (ratio of diffusivities of water vapour and CO2 in air). With units, the
+# result is expressed in mol/m^2/s so that units do not pile up in the solvers
+function gsc_from_gsw(gsw)
+    gsw > zero(gsw) ||
+        throw(ArgumentError("stomatal conductance to water vapour (gsw) must be positive, got $gsw"))
+    canonical_conductance(gsw / 1.6)
+end
+canonical_conductance(g::Quantity) = uconvert(mol / m^2 / s, g)
+canonical_conductance(g) = g
+
 ###############################################################################
 ################################ Air properties ###############################
 ###############################################################################

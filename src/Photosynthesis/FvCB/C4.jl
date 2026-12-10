@@ -171,25 +171,31 @@ function photosynthesis(p::C4;
     Ca = 400.0,
     O2 = 210e3,
     gb = 0.5,
-    net = true)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net)
+    net = true,
+    Tair = Tleaf,
+    gsw = nothing)
+    if isnothing(gsw)
+        photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
+    else
+        photosynthesis_fixed_gs(p, PAR, Tleaf, Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
 end
 function photosynthesis(p::C4Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
-    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true)
-    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net)
+    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true,
+    Tair = Tleaf, gsw = nothing)
+    out = if isnothing(gsw)
+        photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
+    else
+        photosynthesis_fixed_gs(p, PAR, to_kelvin(Tleaf), Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
     canonical_output(out)
 end
 
-function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
-
-    # Check whether we are using plain numbers of physical quantities
-    mode = typeof(Ca)
-
-    # Calculate VPD at leaf temperature (Pa)
-    vpd = VPD(Tleaf, RH)
-    fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
-
-    # Calculate values of parameters at Tleaf
+# Values of the parameters of the C4 model at leaf temperature (and the rates of
+# electron transport at the given PAR). Shared by the model with stomatal
+# conductance calculated by the model and the model with stomatal conductance
+# supplied by the user
+function C4_rates(p::C4Type, PAR, Tleaf)
     Rd = arrhenius(p.Rd25, p.E_Rd, Tleaf) # μmol/m2/s
     Sco = arrhenius(p.Sco25, p.E_Sco, Tleaf)
     Vcmax = arrhenius(p.Vcmax25, p.E_Vcmax, Tleaf) # μmol/m2/s
@@ -197,12 +203,37 @@ function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Kmo = arrhenius(p.Kmo25, p.E_Kmo, Tleaf) # μmol/mol
     Jmax = peaked(p.Jmax25, p.E_Jmax, p.D_Jmax, p.S_Jmax, Tleaf) # μmol/m2/s
     kp = arrhenius(p.kp25, p.E_kp, Tleaf) # mol/m2/s
-
     # Respiration in the mesophyll cells
     Rm = 0.5 * Rd # μmol/m2/s
+    # Half the reciprocal of Sc/o
+    Y = 0.5 / Sco
+    # Electron transport
+    fcyc = 1 -
+           (4 * (1 - p.x) * (1 + p.fQ) + 3 * p.h * p.fpseudo) / (3 * p.h - 4 * (1 - p.x))
+    k2ll = p.Phi2 * p.sigma2 * p.beta * (1 - p.fpseudo / (1 - fcyc))
+    J = (k2ll * PAR + Jmax -
+         sqrt((k2ll * PAR + Jmax)^2 - 4 * p.theta * k2ll * Jmax * PAR)) / (2 * p.theta)
+    z = (2 + p.fQ - fcyc) / (p.h * (1 - fcyc))
+    # PEP carboxylation limited by electron transport
+    VpJ2 = p.x * J * z / 2
+    # Electron transport available for the C3 cycle
+    x1J = (1 - p.x) * J * z / 3
+    return (Rd = Rd, Rm = Rm, Y = Y, Vcmax = Vcmax, Kmc = Kmc, Kmo = Kmo, kp = kp,
+        VpJ2 = VpJ2, x1J = x1J)
+end
+
+function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net, Tair = Tleaf)
+
+    # Check whether we are using plain numbers of physical quantities
+    mode = typeof(Ca)
+
+    # Effect of leaf-to-air VPD on stomatal conductance
+    fvpd = fvpd_gs(p, Tleaf, Tair, RH)
+
+    # Calculate values of parameters at Tleaf
+    (; Rd, Rm, Y, Vcmax, Kmc, Kmo, kp, VpJ2, x1J) = C4_rates(p, PAR, Tleaf)
 
     # CO2 compensation point at leaf surface
-    Y = 0.5 / Sco
     Cs_star = (p.gbs * Y * O2 - Rd * (1 + (Y * p.alpha) / 0.047) + Rm) / (p.gbs + kp)
 
     # C3 limited by Rubisco - C4 limited by PEP carboxylase
@@ -229,13 +260,6 @@ function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
         b_c1)
 
     # C3 limited by Rubisco. C4 limited by electron transport
-    fcyc = 1 -
-           (4 * (1 - p.x) * (1 + p.fQ) + 3 * p.h * p.fpseudo) / (3 * p.h - 4 * (1 - p.x))
-    k2ll = p.Phi2 * p.sigma2 * p.beta * (1 - p.fpseudo / (1 - fcyc))
-    J = (k2ll * PAR + Jmax -
-         sqrt((k2ll * PAR + Jmax)^2 - 4 * p.theta * k2ll * Jmax * PAR)) / (2 * p.theta)
-    z = (2 + p.fQ - fcyc) / (p.h * (1 - fcyc))
-    VpJ2 = p.x * J * z / 2
     x1_c2 = Vcmax
     x2_c2 = Kmc / Kmo
     x3_c2 = Kmc
@@ -258,7 +282,7 @@ function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
         b_c2)
 
     # C3 limited by electron transport. C4 limited by PEPC
-    x1_j1 = (1 - p.x) * J * z / 3
+    x1_j1 = x1J
     x2_j1 = 7 * Y / 3
     x3_j1 = zeroconc(mode)
     a_j1 = 1 + kp / p.gbs
@@ -281,7 +305,7 @@ function photosynthesis(p::C4Type, PAR, RH, Tleaf, Ca, O2, gb, net)
         b_j1)
 
     # C3 limited by electron transport. C4 limited by electron transport
-    x1_j2 = (1 - p.x) * J * z / 3
+    x1_j2 = x1J
     x2_j2 = 7 * Y / 3
     x3_j2 = zeroconc(mode)
     b_j2 = VpJ2

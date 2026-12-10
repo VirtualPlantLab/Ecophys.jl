@@ -28,6 +28,8 @@ import Aqua
     include("Photosynthesis/test_coupling.jl")
     include("Photosynthesis/test_gb.jl")
     include("Photosynthesis/test_energybalance.jl")
+    include("Photosynthesis/test_vpd.jl")
+    include("Photosynthesis/test_fixed_gs.jl")
 end
 
 @testset "Growth" begin

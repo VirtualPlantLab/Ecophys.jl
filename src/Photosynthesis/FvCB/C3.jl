@@ -191,23 +191,51 @@ Base.@kwdef mutable struct C3Q{T <: Real} <: C3Type
 end
 
 """
-    photosynthesis(par::C3, PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true)
-    photosynthesis(par::C4, PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true)
-    photosynthesis(par::C3Q, PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true)
-    photosynthesis(par::C4Q, PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true)
+    photosynthesis(par::C3; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf, gsw = nothing)
+    photosynthesis(par::C4; PAR = 1000.0, RH = 0.75, Tleaf = 298.0, Ca = 400.0, O2 = 210e3, gb = 0.5, net = true, Tair = Tleaf, gsw = nothing)
+    photosynthesis(par::C3Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf, gsw = nothing)
+    photosynthesis(par::C4Q; PAR = 1000.0μmol/m^2/s, RH = 0.75, Tleaf = 298.0K, Ca = 400.0μmol/mol, O2 = 210e3μmol/mol, gb = 0.5mol/m^2/s, net = true, Tair = Tleaf, gsw = nothing)
 
 Calculate net or gross CO2 assimilation (umol/m2/s)
 and stomatal condutance to fluxes of CO2 (mol/m2/s) as a function of
 photosynthetically active
-radiation (PAR, umol/m2/s), relative humidity (RH), leaf temperature (Tleaf,
+radiation (PAR, umol/m2/s), relative humidity of the air (RH), leaf temperature (Tleaf,
 K), air CO2 partial pressure (Ca, μmol/mol), oxygen (O2, μmol/mol) and boundary layer
 conductance to CO2 (gb, mol/m2/s). Environmental inputs must be scalar. The argument
 `net` indicates whether the net or gross CO2 assimilation should be returned.
 
+By default, stomatal conductance is calculated by the model as a function of CO2
+assimilation and the leaf-to-air vapour pressure deficit. The latter is calculated
+from the vapour pressure at saturation at leaf temperature and the vapour pressure of
+the air, given by `RH` at air temperature (`Tair`, K). If `Tair` is not given, it is
+assumed to be equal to `Tleaf`.
+
+Alternatively, the stomatal conductance to water vapour may be supplied by the user
+(`gsw`, mol/m2/s; e.g., measured, or reduced by water stress), in which case CO2
+assimilation is calculated for that conductance, the parameters of the stomatal
+conductance model (`gso`, `a1` and `b1`) are ignored and so are `RH` and `Tair`.
+`gsw` must be positive (the cuticular conductance should be included). The stomatal
+conductance returned by the function is always the conductance to CO2 (`gsw/1.6` when
+`gsw` is supplied).
+
 For the unitful models (`C3Q` and `C4Q`), inputs and parameters may be given in
-any unit of the right dimension (e.g., `Tleaf` in °C, `O2` in mmol/mol or
-activation energies in kJ/mol). The outputs are always returned in μmol/m^2/s
-(CO2 assimilation) and mol/m^2/s (stomatal conductance).
+any unit of the right dimension (e.g., `Tleaf` in °C, `O2` in mmol/mol, `gsw` in
+mmol/m^2/s or activation energies in kJ/mol). The outputs are always returned in
+μmol/m^2/s (CO2 assimilation) and mol/m^2/s (stomatal conductance).
+
+# Examples
+
+```jldoctest
+julia> out = photosynthesis(C3(), PAR = 1500.0, Tleaf = 300.0, gb = 1.0);
+
+julia> out2 = photosynthesis(C3(), PAR = 1500.0, Tleaf = 300.0, gb = 1.0, gsw = 1.6 * out.gs);
+
+julia> out2.A ≈ out.A
+true
+
+julia> photosynthesis(C3(), PAR = 1500.0, Tleaf = 300.0, gb = 1.0, gsw = 0.05).A < out.A
+true
+```
 """
 function photosynthesis(p::C3;
     PAR = 1000.0,
@@ -216,12 +244,23 @@ function photosynthesis(p::C3;
     Ca = 400.0,
     O2 = 210e3,
     gb = 0.5,
-    net = true)
-    photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net)
+    net = true,
+    Tair = Tleaf,
+    gsw = nothing)
+    if isnothing(gsw)
+        photosynthesis(p, PAR, RH, Tleaf, Ca, O2, gb, net, Tair)
+    else
+        photosynthesis_fixed_gs(p, PAR, Tleaf, Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
 end
 function photosynthesis(p::C3Q; PAR = 1000.0μmol / m^2 / s, RH = 0.75, Tleaf = 298.0K,
-    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true)
-    out = photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net)
+    Ca = 400.0μmol / mol, O2 = 210e3μmol / mol, gb = 0.5mol / m^2 / s, net = true,
+    Tair = Tleaf, gsw = nothing)
+    out = if isnothing(gsw)
+        photosynthesis(p, PAR, RH, to_kelvin(Tleaf), Ca, O2, gb, net, to_kelvin(Tair))
+    else
+        photosynthesis_fixed_gs(p, PAR, to_kelvin(Tleaf), Ca, O2, gb, gsc_from_gsw(gsw), net)
+    end
     canonical_output(out)
 end
 
@@ -230,12 +269,11 @@ end
 canonical_output(out) = (A = uconvert(μmol / m^2 / s, out.A),
     gs = uconvert(mol / m^2 / s, out.gs))
 
-function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
-    # Calculate VPD at leaf temperature (Pa)
-    vpd = VPD(Tleaf, RH)
-    fvpd = max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
-
-    # Calculate values of parameters at Tleaf
+# Values of the parameters of the C3 model at leaf temperature (and the rate of
+# electron transport at the given PAR). Shared by the model with stomatal
+# conductance calculated by the model and the model with stomatal conductance
+# supplied by the user
+function C3_rates(p::C3Type, PAR, Tleaf, O2)
     Rd = arrhenius(p.Rd25, p.E_Rd, Tleaf) # μmol/m2/s
     Sco = arrhenius(p.Sco25, p.E_Sco, Tleaf)
     Vcmax = arrhenius(p.Vcmax25, p.E_Vcmax, Tleaf) # μmol/m2/s
@@ -244,9 +282,34 @@ function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Jmax = peaked(p.Jmax25, p.E_Jmax, p.D_Jmax, p.S_Jmax, Tleaf) # μmol/m2/s
     TPU = peaked(p.TPU25, p.E_TPU, p.D_TPU, p.S_TPU, Tleaf) # μmol/m2/s
     gm = peaked(p.gm25, p.E_gm, p.D_gm, p.S_gm, Tleaf) # mol/m2/s
+    # CO2 compensation point in the absence of Rd
+    gamma_star = 0.5 * O2 / Sco # μmol/mol
+    # Electron transport
+    alpha = p.simpleJ ? p.k2ll : p.Phi2 * p.sigma2 * p.beta * (1 - p.fpseudo / (1 - p.fcyc))
+    J = (alpha * PAR + Jmax -
+         sqrt((alpha * PAR + Jmax)^2.0 - 4.0 * p.theta * alpha * Jmax * PAR)) /
+        (2 * p.theta) # μmol/m2/s
+    return (Rd = Rd, Vcmax = Vcmax, Kmc = Kmc, Kmo = Kmo, J = J, TPU = TPU, gm = gm,
+        gamma_star = gamma_star)
+end
+
+# Effect of the leaf-to-air vapour pressure deficit on stomatal conductance (model of
+# Yin & Struik, 2009). Negative deficits (leaf colder than the dew point of the air)
+# are treated as zero, as the empirical model is not defined for them
+function fvpd_gs(p, Tleaf, Tair, RH)
+    vpd = VPD(Tleaf, Tair, RH) # Pa
+    vpd = max(vpd, zero(vpd))
+    max(1.0 / (1.0 / (p.a1 - p.b1 * vpd) - 1.0), 0.0)
+end
+
+function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net, Tair = Tleaf)
+    # Effect of leaf-to-air VPD on stomatal conductance
+    fvpd = fvpd_gs(p, Tleaf, Tair, RH)
+
+    # Calculate values of parameters at Tleaf
+    (; Rd, Vcmax, Kmc, Kmo, J, TPU, gm, gamma_star) = C3_rates(p, PAR, Tleaf, O2)
 
     # Parameters for CO2 diffusion
-    gamma_star = 0.5 * O2 / Sco # μmol/mol
     Ci_star = gamma_star - Rd / gm # μmol/mol
 
     # Photosynthesis limited by Rubisco
@@ -255,10 +318,6 @@ function photosynthesis(p::C3Type, PAR, RH, Tleaf, Ca, O2, gb, net)
     Ac = solveAC3(gm, gb, p.gso, fvpd, x2_c, x1_c, gamma_star, Rd, Ca) # μmol/m2/s
 
     # Limitation by electron transport
-    alpha = p.simpleJ ? p.k2ll : p.Phi2 * p.sigma2 * p.beta * (1 - p.fpseudo / (1 - p.fcyc))
-    J = (alpha * PAR + Jmax -
-         sqrt((alpha * PAR + Jmax)^2.0 - 4.0 * p.theta * alpha * Jmax * PAR)) /
-        (2 * p.theta) # μmol/m2/s
     x1_j = J / 4.0 # μmol/m2/s
     x2_j = 2 * gamma_star # μmol/mol
     Aj = solveAC3(gm, gb, p.gso, fvpd, x2_j, x1_j, gamma_star, Rd, Ca) # μmol/m2/s
